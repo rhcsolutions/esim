@@ -22,3 +22,10 @@ __pycache__/
 /.prev-panel-*/
 *.tsbuildinfo
 # --- end sb-srv-mon ---
+
+# build output and local files of this app
+/.next/
+/next-env.d.ts
+/.prepare/
+/.next-build/
+/.next-old/

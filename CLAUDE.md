@@ -1,0 +1,49 @@
+# CLAUDE.md
+
+Notes for AI assistants working in this repository. README.md is the overview; this file is the rules.
+
+## What this is
+
+A standalone Next.js app (App Router, React 19, TypeScript 7, Tailwind 4) that sells and manages travel eSIMs at esim.heimman.com. It was moved out of the rhcsolutions.com site in December 2026. **This repository is public**: never commit secrets, customer data, internal hostnames or personal details.
+
+## Hard rules
+
+- **Never order, charge or register anything against live Firsty or Stripe while testing.** With live settings every eSIM order is real and paid, and every checkout a real charge. Test on a private copy (`ESIM_DATA_DIR` pointing at a scratch folder) with made-up settings and a stand-in that answers Firsty, Stripe, Brevo and Telegram. A Firsty test account holds 25 eSIMs in all: never order in a loop or a test suite.
+- **No `.env` files.** Every setting and secret is a row in the `settings` table of `data/esim.db`, read with `getSecret()` (`src/lib/settings.ts`) and edited on `/admin/settings` (`src/lib/settings-fields.ts` is the one list of editable fields). Secret fields are text inputs masked with `.adm-secret-mask`, never `type="password"` (browsers would autofill them), and are never sent back to the page.
+- **npm only**, one `package-lock.json`. The build-time packages (TypeScript, Tailwind) are in `dependencies` on purpose: the server installs and builds by itself, whatever mode npm runs in.
+- **`app.js` stays a CommonJS loader and `ecosystem.config.js` is the server's**: pm2 runs `app.js`, which starts `server.mjs`. Don't add `"type": "module"` to package.json (it breaks the pm2 config file).
+- **The whole address is `noindex`** (headers in `next.config.mjs`, metadata, robots.txt). No analytics or other third-party scripts: the only outside host is Cloudflare Turnstile, and the CSP allows nothing else.
+
+## Layout
+
+| Concern | Path |
+|---|---|
+| Start-up: install, build, serve, `/healthz` | `app.js`, `server.mjs` |
+| Database (node:sqlite), daily copy | `src/lib/db.ts` |
+| Settings | `src/lib/settings.ts`, `src/lib/settings-fields.ts` |
+| Admin sign-in: accounts, sessions, throttling | `src/lib/auth.ts`, `src/lib/totp.ts` |
+| The move from rhcsolutions.com | `src/lib/main-site.ts`, `src/app/api/setup/*`, `src/app/admin/enter` |
+| Firsty, orders, gift codes, payments, alerts, report | `src/lib/firsty/*` |
+| Public pages | `src/app/(public)/*`, `src/components/EsimRegister.tsx` |
+| Admin screens | `src/app/admin/(in)/*` (signed-in only), `src/app/admin/login` |
+| Endpoints | `src/app/api/*` |
+| Translations (28 languages, English fallback) | `i18n/*.json`, `src/lib/i18n.ts` |
+| Daily report and backup clock | `src/instrumentation.ts` |
+
+## Things that bite
+
+- **Every route is bundled with its own copy of each module.** Anything that must be one per process (the database handle, the Firsty client) is kept on `globalThis`. For the same reason, never test an error with `instanceof` when it may come from a shared object: use `isFirstyError()`. An unanswered Firsty order must stay "no answer yet" (`unknownOutcome`), never "refused", or "Try again" could order twice.
+- **Admin endpoints check the session themselves** with `adminOf(request)` / `adminEmail(request)`; there is no middleware. `adminOf` also refuses a changing request that comes from another site.
+- **Sign-in gives the same answer for every wrong detail**, and throttles: 5 wrong tries per account, 20 per address, 15 minutes. Passwords are scrypt hashes; a two-step code works once.
+- **The move is one-way.** Until the owner presses "Finish the move" on `/admin/account`, the app accepts an import and one-time entry links signed by rhcsolutions.com (its public key is read from that site; nothing is typed). Afterwards `openEnvelope()` refuses everything, for good. Webhook signing secrets are never moved: alerts and card payment are registered again from this app.
+- **Orders keep their idempotency keys**, a payment orders exactly one eSIM, and the activation code is never stored: it is read from Firsty for each view of an install page.
+- **Firsty has no API for prices, the balance or invoices.** Prices are the owner's own list; money in the daily report is from our own records.
+- A build goes into `.next-build` and replaces `.next` only when it succeeded (`ESIM_BUILD_DIR` in `next.config.mjs`).
+
+## Checks before a change is done
+
+```bash
+npm run typecheck && npm test && npm run build
+```
+
+Then run the app on a private port with a scratch data folder and a stand-in for the outside services, and try the change for real.

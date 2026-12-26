@@ -1,0 +1,66 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { redirect } from 'next/navigation';
+import { getLocale, getTranslator } from '@/lib/i18n';
+import { purchaseForBuyer } from '@/lib/firsty/payments';
+
+/**
+ * Where Stripe sends the buyer after the checkout. It waits for Stripe's
+ * confirmation and the eSIM order, then opens the private install page.
+ * Its strings are listed in src/lib/i18n/ui-strings.json.
+ */
+export const dynamic = 'force-dynamic';
+
+export const metadata: Metadata = {
+  title: 'Your eSIM order | RHC Solutions',
+  robots: { index: false, follow: false },
+};
+
+export default async function PaidPage({ params }: { params: Promise<{ token: string }> }) {
+  const { token } = await params;
+  const t = await getTranslator(await getLocale());
+  const p = purchaseForBuyer(token);
+  if (p?.state === 'ready') redirect(`/i/${p.installToken}`);
+  const waiting = p?.state === 'confirming' || p?.state === 'preparing';
+
+  return (
+    <section className="rh-phero rh-gridbg">
+      {/* While waiting, the page asks again every few seconds. */}
+      {waiting && <meta httpEquiv="refresh" content="4" />}
+      <div className="rh-wrap rh-esim" style={{ position: 'relative', zIndex: 2 }} role="status" aria-live="polite">
+        {!p && (
+          <>
+            <h1>{t('Link not recognised')}</h1>
+            <p className="lead">{t('This link does not match an order. Check the link, or contact us.')}</p>
+          </>
+        )}
+        {p?.state === 'confirming' && (
+          <>
+            <h1>{t('Confirming your payment…')}</h1>
+            <p className="lead">{t('This takes a few seconds. Keep this page open.')}</p>
+          </>
+        )}
+        {p?.state === 'preparing' && (
+          <>
+            <h1>{t('Payment received')}</h1>
+            <p className="lead">{t('Your eSIM is being prepared. This page opens it when it is ready, and we email it to you as well.')}</p>
+            <p className="rh-esim-fine rh-ltr">{p.email}</p>
+          </>
+        )}
+        {p?.state === 'unpaid' && (
+          <>
+            <h1>{t('The payment was not completed')}</h1>
+            <p className="lead">{t('No money was taken. You can start again whenever you like.')}</p>
+            <p><Link className="rh-btn rh-btn-pri" href="/">{t('Back to the eSIM page')}</Link></p>
+          </>
+        )}
+        {p?.state === 'refunded' && (
+          <>
+            <h1>{t('This payment was refunded')}</h1>
+            <p className="lead">{t('If you have a question about it, contact us.')}</p>
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
