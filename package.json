@@ -1,0 +1,30 @@
+{
+  "name": "esim",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Travel eSIMs for RHC Solutions customers: public pages, admin, Firsty orders, card payment (esim.heimman.com).",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "next dev -p 3012",
+    "build": "next build",
+    "start": "node app.js",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/"
+  },
+  "dependencies": {
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/node": "^26.6.12",
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "next": "16.5.3",
+    "qrcode": "1.5.4",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-icons": "5.7.0",
+    "tailwindcss": "4.3.5",
+    "typescript": "7.0.2"
+  }
+}
