@@ -1,0 +1,24 @@
+# --- managed by rhc-srv-mon: never commit data, secrets or build output ---
+/data/
+logs/
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.sqlite-*
+*.key
+*.pem
+.env
+.env.*
+!.env.example
+/.*.prebuild/
+/.source/.next/
+/.source/.release/
+/.prev-panel-*/
+*.tsbuildinfo
+# --- end sb-srv-mon ---
