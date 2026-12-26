@@ -36,11 +36,11 @@ export async function POST(request: NextRequest) {
   const action = String(body?.action || '');
   if (action === 'enable') {
     const r = await enableAlerts();
-    return NextResponse.json({ ...r, status: alertsStatus() }, { status: r.ok ? 200 : 502, headers: NO_STORE });
+    return NextResponse.json({ ...r, status: alertsStatus() }, { status: r.ok ? 200 : 424, headers: NO_STORE });
   }
   if (action === 'report') {
     const r = await sendDailyReport();
-    return NextResponse.json({ ok: r.delivered, error: r.delivered ? '' : 'The report could not be delivered: neither Telegram nor email is set up, or both refused it.' }, { status: r.delivered ? 200 : 502, headers: NO_STORE });
+    return NextResponse.json({ ok: r.delivered, error: r.delivered ? '' : 'The report could not be delivered: neither Telegram nor email is set up, or both refused it.' }, { status: r.delivered ? 200 : 424, headers: NO_STORE });
   }
   if (action === 'preview') {
     const r = await dailyReport();
@@ -52,5 +52,5 @@ export async function POST(request: NextRequest) {
 export async function DELETE(request: NextRequest) {
   if (!(await isAdmin(request))) return denied();
   const r = await disableAlerts();
-  return NextResponse.json({ ...r, status: alertsStatus() }, { status: r.ok ? 200 : 502, headers: NO_STORE });
+  return NextResponse.json({ ...r, status: alertsStatus() }, { status: r.ok ? 200 : 424, headers: NO_STORE });
 }

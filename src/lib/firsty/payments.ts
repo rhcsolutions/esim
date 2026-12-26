@@ -199,7 +199,7 @@ export async function startPurchase(raw: { name?: unknown; email?: unknown; offe
 
   // Never take money for a plan Firsty no longer lists.
   const found = await lookupPlan(offer.esimVariant, offer.planReference).catch(() => null);
-  if (!found) return { ok: false, status: 502, message: 'This plan is not on sale right now. Choose another one.' };
+  if (!found) return { ok: false, status: 424, message: 'This plan is not on sale right now. Choose another one.' };
 
   const purchase = createPurchase({
     name,
@@ -236,7 +236,7 @@ export async function startPurchase(raw: { name?: unknown; email?: unknown; offe
       lastCheckoutAlert = Date.now();
       await alertOwner('Card payment is not working on the eSIM page', [`A visitor could not open the checkout.`, `Stripe said: ${why}`, `Payments: ${siteUrl()}/admin`]);
     }
-    return { ok: false, status: 502, message: 'Card payment is not available right now. Please try again later, or contact us.' };
+    return { ok: false, status: 424, message: 'Card payment is not available right now. Please try again later, or contact us.' };
   }
 }
 

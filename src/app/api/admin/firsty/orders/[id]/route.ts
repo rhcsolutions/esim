@@ -20,7 +20,7 @@ const isAdmin = async (request: NextRequest) => !!(await adminEmail(request));
 
 function failure(e: unknown) {
   if (e instanceof InputError) return NextResponse.json({ error: e.message }, { status: 400, headers: NO_STORE });
-  return NextResponse.json(describeError(e), { status: 502, headers: NO_STORE });
+  return NextResponse.json(describeError(e), { status: 424, headers: NO_STORE });
 }
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {

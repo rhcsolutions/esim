@@ -40,7 +40,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ gift: shown(await createGift(body, by)) }, { headers: NO_STORE });
   } catch (e) {
     if (e instanceof InputError) return NextResponse.json({ error: e.message }, { status: 400, headers: NO_STORE });
-    return NextResponse.json(describeError(e), { status: 502, headers: NO_STORE });
+    return NextResponse.json(describeError(e), { status: 424, headers: NO_STORE });
   }
 }
 

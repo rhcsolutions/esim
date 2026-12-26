@@ -59,7 +59,7 @@ export async function openEnvelope(envelope: unknown, purpose: 'enter' | 'import
   const payload = text.slice(0, dot);
   const signature = Buffer.from(text.slice(dot + 1), 'base64url');
   const key = await mainKey();
-  if (!key) return { ok: false, status: 502, why: 'The main site could not be asked for its key.' };
+  if (!key) return { ok: false, status: 424, why: 'The main site could not be asked for its key.' };
   let valid = false;
   try {
     valid = signature.length === 64 && crypto.verify(null, Buffer.from(payload), key, signature);
