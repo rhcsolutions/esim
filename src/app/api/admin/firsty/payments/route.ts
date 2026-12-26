@@ -63,7 +63,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Unknown action' }, { status: 400, headers: NO_STORE });
   } catch (e) {
     if (e instanceof InputError) return NextResponse.json({ error: e.message, ...view() }, { status: 400, headers: NO_STORE });
-    return NextResponse.json({ ...describeError(e), ...view() }, { status: 502, headers: NO_STORE });
+    return NextResponse.json({ ...describeError(e), ...view() }, { status: 424, headers: NO_STORE });
   }
 }
 

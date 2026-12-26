@@ -38,6 +38,8 @@ A standalone Next.js app (App Router, React 19, TypeScript 7, Tailwind 4) that s
 - **The move is one-way.** Until the owner presses "Finish the move" on `/admin/account`, the app accepts an import and one-time entry links signed by rhcsolutions.com (its public key is read from that site; nothing is typed). Afterwards `openEnvelope()` refuses everything, for good. Webhook signing secrets are never moved: alerts and card payment are registered again from this app.
 - **Orders keep their idempotency keys**, a payment orders exactly one eSIM, and the activation code is never stored: it is read from Firsty for each view of an install page.
 - **Firsty has no API for prices, the balance or invoices.** Prices are the owner's own list; money in the daily report is from our own records.
+- **Never answer 502 or 504 with a message.** The site is behind Cloudflare, which replaces the body of those answers with its own error page, so the visitor or the admin never sees why (seen on the live address, 2026-12-26). When another service (Firsty, Stripe, the main site) failed, answer **424** with the JSON message.
+- **Cloudflare may add its own analytics script** (`static.cloudflareinsights.com`) to the pages at the edge. The CSP blocks it, which shows as one console error per page. That is the intended outcome; the switch for it is in Cloudflare, not here. Don't add the host to the CSP.
 - A build goes into `.next-build` and replaces `.next` only when it succeeded (`ESIM_BUILD_DIR` in `next.config.mjs`).
 
 ## Checks before a change is done

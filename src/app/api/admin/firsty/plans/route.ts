@@ -21,6 +21,6 @@ export async function GET(request: NextRequest) {
   } catch (e) {
     if (e instanceof InputError) return NextResponse.json({ error: e.message }, { status: 400, headers: NO_STORE });
     const info = describeError(e);
-    return NextResponse.json({ error: info.error }, { status: 502, headers: NO_STORE });
+    return NextResponse.json({ error: info.error }, { status: 424, headers: NO_STORE });
   }
 }

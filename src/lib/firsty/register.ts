@@ -158,13 +158,13 @@ export async function redeemGift(raw: { name?: unknown; email?: unknown; code?: 
     const info = describeError(e);
     updateRegistration(reg.id, { status: 'failed', error: info.error });
     await alertOwner(`Gift code could not be used by ${name}`, [`Customer: ${name} (${email})`, `Code: ${formatGiftCode(code)}${gift.label ? ` (${gift.label})` : ''}`, `Reason: ${info.error}`, `Orders: ${siteUrl()}/admin`]);
-    return { ok: false, status: 502, message: 'We could not prepare your eSIM just now. Your code has not been used: try again later, or contact us.' };
+    return { ok: false, status: 424, message: 'We could not prepare your eSIM just now. Your code has not been used: try again later, or contact us.' };
   }
 
   if (order.status === 'failed') {
     returnGiftUse(code);
     updateRegistration(reg.id, { status: 'failed', orderId: order.id, error: order.error });
-    return { ok: false, status: 502, message: 'We could not prepare your eSIM just now. Your code has not been used: try again later, or contact us.', order };
+    return { ok: false, status: 424, message: 'We could not prepare your eSIM just now. Your code has not been used: try again later, or contact us.', order };
   }
 
   updateRegistration(reg.id, { status: 'ordered', orderId: order.id, error: order.status === 'complete' ? '' : order.error });
