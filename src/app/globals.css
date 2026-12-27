@@ -383,6 +383,7 @@ select option:disabled { color: var(--rh-tm); }
 .adm-nav p { margin: 0; padding: 8px 24px 4px; color: var(--adm-text-3); font-size: .75rem; font-weight: 600; white-space: nowrap; }
 .adm-nav a { display: flex; align-items: center; gap: 16px; min-height: 40px; margin-inline-end: 12px; padding-inline: 24px 12px; border-start-end-radius: 20px; border-end-end-radius: 20px; color: var(--adm-text-2); font-size: .875rem; font-weight: 500; text-decoration: none; white-space: nowrap; }
 .adm-nav a svg { flex: none; width: 16px; height: 16px; }
+.adm-nav a span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .adm-nav a:hover { background: var(--adm-surface-2); color: var(--adm-text); }
 .adm-nav a[aria-current="page"] { background: rgba(70, 229, 160, .14); color: var(--adm-accent); }
 .adm-nav a:focus-visible { outline-offset: -2px; }

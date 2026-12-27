@@ -3,11 +3,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import type { IconType } from 'react-icons';
-import { FaBars, FaBell, FaCog, FaCreditCard, FaEnvelope, FaGift, FaInbox, FaBuilding, FaCode, FaGlobe, FaKey, FaListUl, FaMobileAlt, FaPlus, FaStore, FaTelegramPlane, FaUsers, FaWallet, FaShieldAlt, FaSignOutAlt, FaSimCard, FaTimes, FaUserShield } from 'react-icons/fa';
+import { FaBars, FaBell, FaCog, FaCreditCard, FaEnvelope, FaGift, FaInbox, FaBuilding, FaCode, FaGlobe, FaKey, FaListUl, FaMobileAlt, FaPlus, FaSearch, FaStore, FaUserFriends, FaUserLock, FaTelegramPlane, FaUsers, FaWallet, FaShieldAlt, FaSignOutAlt, FaSimCard, FaTimes, FaUserShield } from 'react-icons/fa';
 
 type Item = { href: string; label: string; icon: IconType };
 
-const SETTINGS_ICONS: Record<string, IconType> = { firsty: FaSimCard, store: FaStore, stripe: FaCreditCard, revolut: FaWallet, email: FaEnvelope, telegram: FaTelegramPlane, turnstile: FaShieldAlt, github: FaCode };
+const SETTINGS_ICONS: Record<string, IconType> = { firsty: FaSimCard, store: FaStore, search: FaSearch, zoho: FaUserFriends, privacy: FaUserLock, stripe: FaCreditCard, revolut: FaWallet, email: FaEnvelope, telegram: FaTelegramPlane, turnstile: FaShieldAlt, github: FaCode };
 
 // Each part of a page is a link to its id on that page.
 type Role = 'super' | 'operator' | 'manager';
@@ -136,7 +136,7 @@ export default function AdminShell({ email, role, roleName, home, settings, star
           <div key={g.title} className="adm-nav-group" role="group" aria-label={g.title}>
             <p aria-hidden>{g.title}</p>
             {g.items.map((i) => (
-              <a key={i.href} href={i.href} aria-current={current === i.href ? 'page' : undefined} title={collapsed ? `${g.title}: ${i.label}` : undefined} onClick={() => setOpen(false)}>
+              <a key={i.href} href={i.href} aria-current={current === i.href ? 'page' : undefined} title={collapsed ? `${g.title}: ${i.label}` : i.label} onClick={() => setOpen(false)}>
                 <i.icon aria-hidden /> <span>{i.label}</span>
               </a>
             ))}

@@ -76,7 +76,7 @@ export const SETTING_GROUPS: SettingGroup[] = [
   {
     id: 'search',
     section: SELL,
-    title: 'Search engines and AI assistants',
+    title: 'Search engines and AI',
     about: 'Whether Google, Bing, ChatGPT and others may list the store. Each destination has its own page in every language, with a sitemap and a summary for AI. Accounts, install links, payments and the admin are never listed.',
     steps: [
       'Switch it on below and press Save.',
