@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse, after } from 'next/server';
 import { adminEmail, superOf } from '@/lib/auth';
 import { describeError, InputError, publicOrder } from '@/lib/firsty';
-import { disablePayments, disableRevolut, enablePayments, enableRevolut, fulfilPurchase, makeOffer, money, paymentsStatus, priceCatalogue, pricingJob, purchasesForAdmin, refundPurchase, revolutStatus, switchOffer, CURRENCIES } from '@/lib/firsty/payments';
+import { acceptCancel, cancelsForAdmin, declineCancel, disablePayments, disableRevolut, enablePayments, enableRevolut, fulfilPurchase, makeOffer, money, paymentsStatus, priceCatalogue, pricingJob, productsStatus, purchasesForAdmin, refundPurchase, revolutStatus, switchOffer, syncProductsNow, CURRENCIES } from '@/lib/firsty/payments';
 import { rateCardSummary, saveRateCard, setMultiplier } from '@/lib/firsty/rate-card';
 import { listOffers } from '@/lib/firsty/store';
 
@@ -15,6 +15,8 @@ import { listOffers } from '@/lib/firsty/store';
  *          { action: 'rate-card', text, multiplier }              keep what Firsty charges us, and the multiplier
  *          { action: 'price-all', confirmPaid }                   put every plan on the rate card on sale
  *          { action: 'refund', id }                               give the money back
+ *          { action: 'sync-products' }                            send the price list to Stripe's product list now
+ *          { action: 'cancel-accept' | 'cancel-decline', id }     answer a customer who asked to cancel: end the eSIM and refund, or not
  *   DELETE remove the site's endpoint at Stripe: the page stops selling
  * Every handler here checks the admin session itself.
  */
@@ -34,6 +36,8 @@ const view = () => ({
   pricing: pricingJob(),
   offers: listOffers().map(({ coverage: _c, planReference: _p, createdBy: _b, ...o }) => ({ ...o, price: money(o.amount, o.currency) })),
   purchases: purchasesForAdmin(100),
+  products: productsStatus(),
+  cancels: cancelsForAdmin(),
 });
 
 export async function GET(request: NextRequest) {
@@ -69,6 +73,14 @@ export async function POST(request: NextRequest) {
     if (body?.action === 'price-all') {
       if (body?.confirmPaid !== true) throw new InputError('Confirm that each sale orders a real eSIM, paid from the Firsty balance.');
       after(() => priceCatalogue(by));
+      return NextResponse.json({ ok: true, ...view() }, { headers: NO_STORE });
+    }
+    if (body?.action === 'sync-products') {
+      after(syncProductsNow);
+      return NextResponse.json({ ok: true, ...view() }, { headers: NO_STORE });
+    }
+    if (body?.action === 'cancel-accept' || body?.action === 'cancel-decline') {
+      await (body.action === 'cancel-accept' ? acceptCancel(String(body?.id || ''), by) : declineCancel(String(body?.id || '')));
       return NextResponse.json({ ok: true, ...view() }, { headers: NO_STORE });
     }
     if (body?.action === 'refund') {

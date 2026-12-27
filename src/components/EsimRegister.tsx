@@ -203,7 +203,7 @@ export default function EsimRegister({ initialCode = '', turnstileSiteKey }: { i
 
       <p className="rh-form-note">
         {kind === 'gift' ? t('Your eSIM is emailed to you and shown on the next page.') : t('Nothing is charged. We email your eSIM once the request is approved.')}{' '}
-        {t('By submitting this form, you agree to our')} <a href="https://rhcsolutions.com/privacy">{t('privacy policy')}</a>.
+        {t('By submitting this form, you agree to our')} <a href="/privacy">{t('privacy policy')}</a>.
       </p>
     </form>
   );

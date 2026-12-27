@@ -14,9 +14,10 @@ interface Pricing { running: boolean; done: number; total: number; added: number
 interface Offer { id: string; mode: string; destination: string; esimVariant: string; planName: string; planSummary: string; price: string; active: boolean }
 interface Purchase {
   id: string; createdAt: string; status: 'pending' | 'paid' | 'fulfilled' | 'expired' | 'refunded'; name: string; email: string; planName: string; price: string;
-  provider: 'stripe' | 'revolut' | 'account'; batchId: string; paidAt: string; refundedAt: string; orderId: string; error: string; stripeUrl: string;
+  provider: 'stripe' | 'revolut' | 'account'; batchId: string; paidAt: string; refundedAt: string; orderId: string; error: string; stripeUrl: string; extendsOrder: string;
 }
-interface View { status: Status; revolut: Way & { revolutMode: string }; rateCard: { countries: number; multiplier: number }; pricing: Pricing | null; currencies: string[]; offers: Offer[]; purchases: Purchase[] }
+interface Cancel { id: string; name: string; email: string; askedAt: string; plan: string; price: string; installed: boolean }
+interface View { status: Status; revolut: Way & { revolutMode: string }; rateCard: { countries: number; multiplier: number }; pricing: Pricing | null; currencies: string[]; offers: Offer[]; purchases: Purchase[]; products: { total: number; done: number; running: boolean; error: string }; cancels: Cancel[] }
 
 const when = (iso: string) => new Date(iso).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
 const Mode = (m: string) => (m === 'live' ? 'Live' : 'Test');
@@ -70,7 +71,7 @@ export default function Payments({ isSuper, variants, staticPlans, onOrdered }: 
   useEffect(() => { load(); }, [load]);
 
   // The catalogue is priced in the background: follow it.
-  const pricingNow = !!view?.pricing?.running;
+  const pricingNow = !!view?.pricing?.running || !!view?.products.running;
   useEffect(() => {
     if (!pricingNow) return;
     const t = setInterval(load, 3000);
@@ -123,6 +124,11 @@ export default function Payments({ isSuper, variants, staticPlans, onOrdered }: 
     const j = await send(`refund:${p.id}`, 'POST', { action: 'refund', id: p.id });
     setAsking('');
     if (j) setMsg({ ok: true, text: `Refunded ${p.price} to ${p.name}. A refund does not cancel an eSIM that was already ordered.` });
+  };
+  const decide = async (c: Cancel, accept: boolean) => {
+    const j = await send(`cancel:${c.id}`, 'POST', { action: accept ? 'cancel-accept' : 'cancel-decline', id: c.id });
+    setAsking('');
+    if (j) setMsg({ ok: true, text: accept ? `Cancelled: the eSIM of ${c.name} is ended and ${c.price} is refunded.` : `Declined. ${c.name} was told by email.` });
   };
   const addOffer = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -226,13 +232,48 @@ export default function Payments({ isSuper, variants, staticPlans, onOrdered }: 
               {p.error && <div className="text-red-300">{p.error}</div>}
               <div className="flex flex-wrap gap-2">
                 <button type="button" className="btn-primary min-h-[44px] flex items-center gap-2" disabled={!!busy} onClick={() => fulfil(p)}>
-                  {busy === `fulfil:${p.id}` && <FaSpinner className="animate-spin" aria-hidden="true" />} {busy === `fulfil:${p.id}` ? 'Ordering…' : 'Order the eSIM'}
+                  {busy === `fulfil:${p.id}` && <FaSpinner className="animate-spin" aria-hidden="true" />} {busy === `fulfil:${p.id}` ? 'Ordering…' : p.extendsOrder ? 'Add the plan' : 'Order the eSIM'}
                 </button>
                 {refundButton(p)}
                 {p.stripeUrl && <a className="btn-secondary min-h-[44px] flex items-center gap-2" href={p.stripeUrl} target="_blank" rel="noreferrer">Open in Stripe <FaExternalLinkAlt className="text-xs" aria-hidden="true" /></a>}
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {view.cancels.length > 0 && (
+        <div className="space-y-2">
+          <h3 className="text-text-primary font-medium">Customers who want to cancel</h3>
+          {view.cancels.map((c) => (
+            <div key={c.id} className="rounded border border-amber-500/30 bg-amber-500/10 p-3 space-y-2" data-cancel={c.id}>
+              <div className="text-text-primary font-medium">{c.name} <span className="font-normal text-text-secondary">· {c.price}</span></div>
+              <div className="text-text-secondary break-all">{c.email} · {c.plan} · asked {when(c.askedAt)}</div>
+              <p className="text-text-secondary">{c.installed ? 'It has been installed on a phone since they asked, so it cannot be cancelled.' : 'Cancelling ends the eSIM at Firsty for good, then refunds the customer. Firsty does not say it gives its price back to you.'}</p>
+              {isSuper && (
+                <div className="flex flex-wrap gap-2">
+                  {!c.installed && (asking === c.id ? (
+                    <button type="button" className="btn-danger min-h-[44px]" disabled={!!busy} onClick={() => decide(c, true)}>{busy === `cancel:${c.id}` ? 'Cancelling…' : `End the eSIM and refund ${c.price} now`}</button>
+                  ) : (
+                    <button type="button" className="btn-primary min-h-[44px]" disabled={!!busy} onClick={() => setAsking(c.id)}>Cancel and refund…</button>
+                  ))}
+                  <button type="button" className="btn-secondary min-h-[44px]" disabled={!!busy} onClick={() => decide(c, false)}>Decline</button>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {isSuper && view.products.total > 0 && (
+        <div className="rounded border border-dark-border p-3 flex flex-wrap items-center justify-between gap-2" id="stripe-products">
+          <div className="min-w-0">
+            <div className="text-text-primary">Products in Stripe: {view.products.done} of {view.products.total} plans up to date</div>
+            {view.products.error
+              ? <p className="text-red-300">{view.products.error} A restricted key needs “Products: Write” and “Prices: Write”.</p>
+              : <p className="text-text-muted">Kept in step with the price list by itself. Revolut has no product list: each payment there names its plan.</p>}
+          </div>
+          {view.products.done < view.products.total && <button type="button" className="btn-secondary min-h-[44px]" disabled={!!busy || view.products.running} onClick={async () => { if (await send('products', 'POST', { action: 'sync-products' })) setTimeout(load, 800); }}>{view.products.running && <FaSpinner className="animate-spin" aria-hidden="true" />} {view.products.running ? 'Syncing…' : 'Sync now'}</button>}
         </div>
       )}
 
@@ -326,7 +367,7 @@ export default function Payments({ isSuper, variants, staticPlans, onOrdered }: 
           {shown.map((p) => (
             <div key={p.id} className="rounded border border-dark-border p-3" data-purchase={p.id}>
               <div className="text-text-primary">{p.name} <span className="text-text-secondary">· {p.price} · {p.planName}</span></div>
-              <div className="text-text-secondary break-all">{p.email} · {when(p.paidAt || p.createdAt)}</div>
+              <div className="text-text-secondary break-all">{p.email} · {when(p.paidAt || p.createdAt)}{p.extendsOrder && ' · added to an eSIM they had'}</div>
               <div className={`text-xs mt-1 ${P_STATUS[p.status]?.cls || ''}`}>
                 {P_STATUS[p.status]?.label || p.status}{p.refundedAt && p.status !== 'refunded' ? ' · partly refunded' : ''}
                 {p.stripeUrl && <> · <a className="underline" href={p.stripeUrl} target="_blank" rel="noreferrer">in Stripe</a></>}

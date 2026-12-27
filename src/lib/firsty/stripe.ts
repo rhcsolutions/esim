@@ -92,6 +92,8 @@ export function createStripe(deps: StripeDeps) {
       successUrl: string;
       cancelUrl: string;
       quantity?: number;
+      /** The plan's product in Stripe's catalogue, when it is there. */
+      product?: string;
       locale?: string;
       /** Stripe also makes an invoice for the payment. */
       invoice?: boolean;
@@ -113,11 +115,11 @@ export function createStripe(deps: StripeDeps) {
           line_items: [
             {
               quantity: input.quantity || 1,
-              price_data: { currency: input.currency, unit_amount: input.amount, product_data: { name: input.name, ...(input.description ? { description: input.description } : {}) } },
+              price_data: { currency: input.currency, unit_amount: input.amount, ...(input.product ? { product: input.product } : { product_data: { name: input.name, ...(input.description ? { description: input.description } : {}) } }) },
             },
           ],
         },
-        `esim-checkout-${input.reference}`,
+        `esim-checkout-${input.reference}${input.product ? '-p' : ''}`,
       );
       if (!data?.id || !data?.url) throw new StripeError(0, 'bad_response', 'Stripe answered without a checkout page.');
       return { id: String(data.id), url: String(data.url) };
@@ -126,6 +128,29 @@ export function createStripe(deps: StripeDeps) {
     /** Give a payment back, whole or in part. The same key never refunds twice. */
     async refund(paymentIntent: string, amount: number, key: string): Promise<void> {
       await call('POST', '/refunds', { payment_intent: paymentIntent, amount, reason: 'requested_by_customer' }, key);
+    },
+
+    /**
+     * Put a plan in the catalogue, or bring it up to date. The id is ours, so a
+     * repeat finds the same product. A price cannot be changed in Stripe: a new
+     * one is made, becomes the default, and the one before is archived.
+     */
+    async saveProduct(p: { id: string; name: string; description: string; active: boolean; amount: number; currency: string; url: string; metadata: Record<string, string> }): Promise<void> {
+      const about = { name: p.name, description: p.description, active: p.active, url: p.url, metadata: p.metadata };
+      const price = { currency: p.currency, unit_amount: p.amount };
+      let found: any;
+      try {
+        found = await call('GET', `/products/${encodeURIComponent(p.id)}?expand[]=default_price`);
+      } catch (e) {
+        if (!(e instanceof StripeError) || e.status !== 404) throw e;
+        await call('POST', '/products', { id: p.id, ...about, default_price_data: price });
+        return;
+      }
+      const old = found?.default_price;
+      const same = old?.unit_amount === p.amount && old?.currency === p.currency;
+      const fresh = same ? null : await call('POST', '/prices', { product: p.id, ...price });
+      await call('POST', `/products/${encodeURIComponent(p.id)}`, { ...about, ...(fresh ? { default_price: fresh.id } : {}) });
+      if (fresh && old?.id) await call('POST', `/prices/${encodeURIComponent(old.id)}`, { active: false });
     },
 
     async listEndpoints(): Promise<{ id: string; url: string; status: string }[]> {

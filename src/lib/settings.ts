@@ -20,6 +20,9 @@ export function deleteSecret(key: string): void {
   database().prepare('DELETE FROM settings WHERE key = ?').run(key);
 }
 
+/** Who runs the store, for the privacy page and the footer of emails. Filled in by the owner in Settings. */
+export const legal = () => ({ name: getSecret('LEGAL_NAME') || 'RHC Solutions', address: getSecret('LEGAL_ADDRESS'), email: getSecret('PRIVACY_EMAIL'), recordYears: Number(getSecret('RECORD_YEARS')) || 7 });
+
 /** The address customers, Firsty and Stripe reach this app at, without a trailing slash. */
 export function publicUrl(): string {
   return (getSecret('PUBLIC_URL') || 'https://esim.heimman.com').replace(/\/+$/, '');

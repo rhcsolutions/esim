@@ -1,84 +1,60 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { FaExclamationTriangle } from 'react-icons/fa';
-import { useLocale } from '@/components/LocaleProvider';
+import CodeForm from '@/components/CodeForm';
 import CloudflareTurnstile, { type CloudflareTurnstileHandle } from '@/components/Turnstile';
+import { useAccountCall } from '@/components/useAccountCall';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-/** Two steps: the email address, then the code that was sent to it. */
-export default function SignInForm({ siteKey }: { siteKey: string }) {
-  const { t, locale } = useLocale();
+/** Signing in with an emailed code, or with the password for those who set one. */
+export default function SignInForm({ siteKey, next }: { siteKey: string; next: string }) {
+  const { t, busy, call, problem, setError } = useAccountCall();
+  const [way, setWay] = useState<'code' | 'password'>('code');
   const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [id, setId] = useState('');
-  const [code, setCode] = useState('');
   const [token, setToken] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
   const widget = useRef<CloudflareTurnstileHandle>(null);
 
-  const post = async (path: string, body: unknown): Promise<any> => {
-    setBusy(true);
-    setError('');
-    try {
-      const res = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-      const j = await res.json().catch(() => null);
-      if (res.ok && j?.ok) return j;
-      setError(t(j?.message || 'Something went wrong. Please try again, or contact us.'));
-    } catch {
-      setError(t('Something went wrong. Please try again, or contact us.'));
-    }
-    setBusy(false);
-    return null;
+  // The page is loaded anew, so the header knows who is signed in.
+  const signIn = async (body: Record<string, unknown>) => {
+    const j = await call('POST', '/api/account/session', body, true);
+    if (j) window.location.assign(j.complete || next.startsWith('/account') ? next : `/account/register?next=${encodeURIComponent(next)}`);
+    return !!j;
   };
-
-  const askCode = async (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!EMAIL.test(email.trim())) return setError(t('That email address does not look right.'));
     if (!token || busy) return;
-    const j = await post('/api/account/code', { email, locale, turnstileToken: token });
+    if (way === 'code') {
+      const j = await call('POST', '/api/account/code', { email, turnstileToken: token }, true);
+      setToken('');
+      if (j) return setId(j.id);
+    } else if (await signIn({ email, password, turnstileToken: token })) return;
     setToken('');
-    if (!j) return widget.current?.reset();
-    setBusy(false);
-    setCode('');
-    setId(j.id);
-  };
-  const signIn = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (busy) return;
-    // The page is loaded anew, so the header knows who is signed in.
-    if (await post('/api/account/session', { id, code })) window.location.assign('/account');
+    widget.current?.reset();
   };
 
-  const problem = <div role="alert">{error && <div className="rh-form-msg err"><FaExclamationTriangle aria-hidden="true" /><span>{error}</span></div>}</div>;
-
-  if (id) {
-    return (
-      <form key="code" className="rh-form rh-esim-form" onSubmit={signIn} noValidate>
-        <p role="status">{t('We sent a code to {email}. It works for 10 minutes.').replace('{email}', email.trim())}</p>
-        <div className="rh-field">
-          <label htmlFor="login-code">{t('6-digit code')}</label>
-          <input id="login-code" className="rh-code" autoFocus inputMode="numeric" autoComplete="one-time-code" maxLength={9} value={code} onChange={(e) => setCode(e.target.value.replace(/[^\d ]/g, ''))} />
-        </div>
-        <button type="submit" className="rh-btn rh-btn-pri rh-submit" disabled={busy || code.replace(/\s/g, '').length !== 6}>{t('Sign in')}</button>
-        {problem}
-        <button type="button" className="rh-textbtn" onClick={() => { setId(''); setError(''); }}>{t('Send a new code or use another address')}</button>
-      </form>
-    );
-  }
+  if (id) return <div className="rh-form rh-esim-form"><CodeForm email={email.trim()} action={t('Sign in')} busy={busy} problem={problem} onCode={(code) => signIn({ id, code })} onBack={() => { setId(''); setError(''); }} /></div>;
   return (
-    <form key="email" className="rh-form rh-esim-form" onSubmit={askCode} noValidate>
+    <form className="rh-form rh-esim-form" onSubmit={submit} noValidate>
       <div className="rh-field">
         <label htmlFor="login-email">{t('Email')}</label>
-        <input id="login-email" type="email" autoComplete="email" inputMode="email" maxLength={200} value={email} onChange={(e) => setEmail(e.target.value)} />
+        <input id="login-email" type="email" autoComplete="username" inputMode="email" maxLength={200} value={email} onChange={(e) => setEmail(e.target.value)} />
       </div>
+      {way === 'password' && (
+        <div className="rh-field">
+          <label htmlFor="login-password">{t('Password')}</label>
+          <input id="login-password" type="password" autoComplete="current-password" maxLength={200} value={password} onChange={(e) => setPassword(e.target.value)} />
+        </div>
+      )}
       <div className="rh-field rh-turnstile">
         <CloudflareTurnstile siteKey={siteKey} ref={widget} onVerify={(k) => setToken(k)} onError={() => { setToken(''); setError(t('Security verification failed. Please try again.')); }} onExpire={() => setToken('')} theme="dark" />
       </div>
-      <button type="submit" className="rh-btn rh-btn-pri rh-submit" disabled={busy || !token}>{busy ? t('Sending…') : t('Email me a code')}</button>
+      <button type="submit" className="rh-btn rh-btn-pri rh-submit" disabled={busy || !token || (way === 'password' && !password)}>{busy ? t('Sending…') : way === 'code' ? t('Email me a code') : t('Sign in')}</button>
       {problem}
-      <p className="rh-form-note">{t('No password needed: we email you a code each time.')}{' '}{t('By submitting this form, you agree to our')} <a href="https://rhcsolutions.com/privacy">{t('privacy policy')}</a>.</p>
+      <button type="button" className="rh-textbtn" onClick={() => { setWay(way === 'code' ? 'password' : 'code'); setError(''); }}>{way === 'code' ? t('Use my password') : t('No password, or forgot it? Email me a code')}</button>
     </form>
   );
 }

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { superOf } from '@/lib/auth';
 import { getOverview } from '@/lib/firsty';
+import { connectCrm } from '@/lib/crm';
 import { sendTelegram, telegramChats, testEmail } from '@/lib/firsty/notify';
 import { testRevolut, testStripe } from '@/lib/firsty/payments';
 import { githubView } from '@/lib/github';
@@ -32,6 +33,7 @@ const TESTS: Record<string, () => Promise<string>> = {
   },
   stripe: async () => (await testStripe(), 'Stripe accepts the key.'),
   revolut: async () => (await testRevolut(), 'Revolut accepts the key.'),
+  zoho: connectCrm,
   email: async () => said(await testEmail(), 'A test email is on its way to you.'),
   telegram: async () => said(await sendTelegram('eSIM: Telegram alerts work.'), 'A test message was sent to Telegram.'),
   turnstile: async () => said(await testTurnstile(), 'Cloudflare knows the secret key. The site key is tried whenever the public form is opened.'),

@@ -1,5 +1,6 @@
 import { NextResponse, after } from 'next/server';
 import { getClientIp } from '@/lib/client-ip';
+import { customerOf } from '@/lib/customers';
 import { verifyTurnstileToken } from '@/lib/turnstile';
 import { redeemGift, requestBusiness, requestEsim } from '@/lib/firsty/register';
 import { announceOrder } from '@/lib/firsty/report';
@@ -9,7 +10,8 @@ import { startPurchase } from '@/lib/firsty/payments';
  * The public eSIM page posts here.
  *   { kind: 'gift', name, email, code, turnstileToken }                 use a gift code: the eSIM is ordered and emailed
  *   { kind: 'request', name, email, destination, message, turnstileToken }  ask for an eSIM: nothing is ordered until the owner approves
- *   { kind: 'buy', name, email, offerId, provider, currency, amount, turnstileToken }  pay: answers with the provider's payment page
+ *   { kind: 'buy', offerId, provider, currency, amount, agreed: true, extend?, turnstileToken }  pay, signed in only: answers with the provider's payment page.
+ *                                                                       extend: the eSIM (order id) the plan is added to
  *   { kind: 'business', company, name, email, quantity, message, turnstileToken }       a company asks for an offer
  * Turnstile is required (fail closed). Limits per address are in src/lib/firsty/register.ts.
  */
@@ -38,7 +40,7 @@ export async function POST(request: Request) {
   try {
     if (body?.kind === 'buy') {
       // Card payment: only the checkout is opened here. The eSIM is ordered when Stripe confirms the payment.
-      const { status, ...rest } = await startPurchase(body, ip);
+      const { status, ...rest } = await startPurchase(body, ip, customerOf(request));
       return answer(status, rest);
     }
     if (body?.kind === 'business') {

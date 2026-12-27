@@ -2,11 +2,12 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
 import AccountFrame from '@/components/AccountFrame';
+import EsimUsage from '@/components/EsimUsage';
 import SoldHead from '@/components/SoldHead';
 import { currentCustomer } from '@/lib/customers';
 import { dataSize, placeNamer, placePath } from '@/lib/destinations';
-import { client, usageOf } from '@/lib/firsty';
-import { ensureInstallToken, esimsOfEmail, type FirstyOrder } from '@/lib/firsty/store';
+import { client } from '@/lib/firsty';
+import { ensureInstallToken, esimsOfEmail } from '@/lib/firsty/store';
 import { getLocale, getTranslator } from '@/lib/i18n';
 
 /**
@@ -21,25 +22,6 @@ export const metadata: Metadata = { title: 'My eSIMs | RHC Solutions', robots: {
 /** Firsty is asked about this many; the install page of any other shows its data too. */
 const WITH_USAGE = 12;
 
-async function Usage({ order, locale }: { order: FirstyOrder; locale: string }) {
-  const t = await getTranslator(locale);
-  const packages = await usageOf(order).catch(() => null);
-  if (!packages) return <div className="rh-usage"><p>{t('The data left could not be read just now.')}</p></div>;
-  return packages.filter((p) => p.total || p.expiresAt).map((p) => {
-    const ends = Date.parse(p.expiresAt);
-    const over = ends < Date.now();
-    return (
-      <div className="rh-usage" key={p.packageReference}>
-        {p.left !== null && <div className="rh-meter" aria-hidden="true"><i style={{ width: `${over ? 0 : Math.round(p.left * 100)}%` }} /></div>}
-        <p>
-          {p.total && <strong>{t('{left} of {total} left').replace('{left}', p.remaining || p.total).replace('{total}', p.total)}</strong>}
-          {ends > 0 && <span>{t(over ? 'Ended on {date}' : 'Valid until {date}').replace('{date}', new Date(ends).toLocaleDateString(locale, { dateStyle: 'medium' }))}</span>}
-        </p>
-      </div>
-    );
-  });
-}
-
 export default async function MyEsimsPage() {
   const me = await currentCustomer();
   if (!me) redirect('/account/login');
@@ -52,7 +34,7 @@ export default async function MyEsimsPage() {
 
   const card = (o: (typeof all)[number]) => {
     const ready = o.status === 'complete';
-    const state = o.terminatedAt ? 'Ended' : !ready ? 'Being prepared' : o.activatedAt ? 'In use' : o.installedAt ? 'Installed' : 'Ready to install';
+    const state = o.cancelState === 'done' ? 'Cancelled' : o.terminatedAt ? 'Ended' : o.cancelState === 'asked' ? 'Cancellation asked' : !ready ? 'Being prepared' : o.activatedAt ? 'In use' : o.installedAt ? 'Installed' : 'Ready to install';
     const size = dataSize(o.megabytes);
     return (
       <li key={o.id} className={`rh-item${o.terminatedAt ? ' past' : ''}`}>
@@ -62,11 +44,12 @@ export default async function MyEsimsPage() {
           line={[size && <bdi key="s" className="rh-ltr">{size}</bdi>, size && ' · ', new Date(o.createdAt).toLocaleDateString(locale, { dateStyle: 'medium' })]}
           end={<span className={`rh-state${ready && !o.terminatedAt ? ' live' : ''}`}>{t(state)}</span>}
         />
-        {asked.has(o.id) && <Suspense fallback={<div className="rh-usage"><p>{t('Reading the data left…')}</p></div>}><Usage order={o} locale={locale} /></Suspense>}
+        {asked.has(o.id) && <Suspense fallback={<div className="rh-usage"><p>{t('Reading the data left…')}</p></div>}><EsimUsage order={o} locale={locale} /></Suspense>}
         {(ready || o.destination) && (
           <footer>
             {ready && !o.terminatedAt && <a className={`rh-btn ${o.installedAt ? 'rh-btn-ghost' : 'rh-btn-pri'}`} href={`/i/${ensureInstallToken(o.id)}`}>{o.installedAt ? t('Details') : t('Install')}</a>}
-            {o.destination && <a className="rh-btn rh-btn-ghost" href={placePath(o.destination)}>{t('Buy again')}</a>}
+            {ready && !o.terminatedAt && <a className="rh-btn rh-btn-ghost" href={`/account/plan/${o.id}`}>{t('Extend, change or cancel')}</a>}
+            {o.terminatedAt && o.destination && <a className="rh-btn rh-btn-ghost" href={placePath(o.destination)}>{t('Buy again')}</a>}
           </footer>
         )}
       </li>

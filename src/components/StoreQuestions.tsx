@@ -6,7 +6,7 @@ export const QUESTIONS: [string, string][] = [
   ['Which phones support eSIM?', 'Most iPhones from 2018 on, Google Pixel phones and newer Samsung Galaxy models. The phone must not be locked to a network. To check, dial *#06#: a phone with eSIM shows an EID number.'],
   ['Do I keep my own number and WhatsApp?', 'Yes. Your own SIM stays in the phone for calls and texts. The travel eSIM carries only mobile data, so WhatsApp and other apps keep your number.'],
   ['Is an eSIM safer than public Wi-Fi?', 'With your own mobile data you do not need open Wi-Fi in hotels, airports and cafés, where others may be able to watch your traffic. An eSIM also cannot be taken out of a lost phone. It does not replace a VPN.'],
-  ['What about my privacy?', 'To buy, you give only your name and email address. This store has no advertising trackers, and your card details go to the payment provider, never to us.'],
+  ['What about my privacy?', 'To buy, you give only your name, email address and country. This store has no advertising trackers, and your card details go to the payment provider, never to us.'],
   ['When should I install the eSIM?', 'Before you leave, while you have Wi-Fi. When you arrive, switch the eSIM on and allow data roaming for it.'],
 ];
 

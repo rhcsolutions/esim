@@ -17,3 +17,8 @@ export function parseWorkers(text: string): { name: string; email: string }[] {
     return { name: l.replace(email, '').replace(/[,;<>\t]+/g, ' ').replace(/\s+/g, ' ').trim(), email };
   });
 }
+
+/** Where to go after signing in or registering: only this site's own store and account pages. */
+export function safeNext(next: unknown, fallback = '/account'): string {
+  return typeof next === 'string' && /^\/(?:(?:[a-z]{2}\/)?esim\/[a-z0-9-]{1,60}(?:\?plan=[0-9a-f-]{36})?|account(?:\/(?:orders|settings|plan\/[0-9a-f-]{36}))?(?:\?plan=[0-9a-f-]{36})?)?$/.test(next) ? next : fallback;
+}

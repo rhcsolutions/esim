@@ -1,6 +1,7 @@
 // The settings the owner edits on /admin/settings: one list for the page and
 // for the endpoint that saves them. Secrets are never sent back to the page.
 import { CURRENCIES } from './fx';
+import { ZOHO_REGIONS } from './zoho';
 
 export interface SettingField {
   key: string;
@@ -29,6 +30,7 @@ const email = (v: string) => (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? '' : 'That 
 
 const number = (min: number, max: number, what: string) => (v: string) => (/^\d{1,4}(\.\d{1,2})?$/.test(v) && Number(v) >= min && Number(v) <= max ? '' : `Enter ${what}, from ${min} to ${max}.`);
 const SELL = 'Selling';
+const CUSTOMERS = 'Customers';
 const MESSAGES = 'Messages';
 const GUARD = 'Protection and development';
 
@@ -89,12 +91,13 @@ export const SETTING_GROUPS: SettingGroup[] = [
     section: SELL,
     title: 'Stripe',
     test: 'Test the key',
-    about: 'Cards, Apple Pay, Google Pay and the other ways to pay you switch on in Stripe. A restricted key needs “Checkout Sessions: Write”, “Webhook Endpoints: Write” and “Charges and Refunds: Write”. The signing secret is filled in when you turn on Stripe on the eSIMs page.',
+    about: 'Cards, Apple Pay, Google Pay and the other ways to pay you switch on in Stripe. A restricted key needs “Checkout Sessions: Write”, “Webhook Endpoints: Write”, “Charges and Refunds: Write”, “Products: Write” and “Prices: Write”. The signing secret is filled in when you turn on Stripe on the eSIMs page.',
     steps: [
       'Open the API keys in Stripe: [Live](https://dashboard.stripe.com/apikeys) or [Test](https://dashboard.stripe.com/test/apikeys). Use the same mode as your Firsty account.',
-      'Create a restricted key with Write access to Checkout Sessions, Webhook Endpoints, and Charges and Refunds. Stripe explains it in [Restricted API keys](https://docs.stripe.com/keys/restricted-api-keys).',
+      'Create a restricted key with Write access to Checkout Sessions, Webhook Endpoints, Charges and Refunds, Products, and Prices. Stripe explains it in [Restricted API keys](https://docs.stripe.com/keys/restricted-api-keys).',
       'Paste the key below, press Save, then “Test the key”. The test only reads, so a missing Write right shows later, when it is first used.',
       'Choose cards, Apple Pay, Google Pay and others under [Payment methods](https://dashboard.stripe.com/settings/payment_methods) in Stripe. The logos in the store follow that page within an hour. For that, a restricted key also needs “Payment Method Configurations: Read”.',
+      'Every plan on sale is kept as a product in Stripe by itself, within a minute of a change here. How far it is, and what Stripe refused, is under [Payments and prices](/admin#firsty-payments).',
       'Press “Turn on Stripe” under [Payments and prices](/admin#firsty-payments). The webhook and its signing secret are set up for you.',
     ],
     fields: [{ key: 'STRIPE_SECRET_KEY', label: 'Secret or restricted key', secret: true, check: (v) => (/^(sk|rk)_(test|live)_[A-Za-z0-9]{10,}$/.test(v) ? '' : 'A Stripe key starts with sk_test_, sk_live_, rk_test_ or rk_live_.') }],
@@ -110,10 +113,54 @@ export const SETTING_GROUPS: SettingGroup[] = [
       'Open Settings, APIs, Merchant API, and generate or copy the secret key. Take the secret key, not the public one. Revolut’s guide: [Merchant API key](https://help.revolut.com/business/help/merchant-accounts/plug-ins-api/what-is-an-api-key-and-where-can-i-find-it/).',
       'Below, choose Sandbox or Live to match the key, paste it, press Save, then “Test the key”.',
       'Press “Turn on Revolut” under [Payments and prices](/admin#firsty-payments). It works only when Revolut and Firsty are both in test or both live. The webhook is set up for you.',
+      'Revolut has no product list that other programs can fill. Each payment there names the plan, its price and its number in your price list instead.',
     ],
     fields: [
       { key: 'REVOLUT_MODE', label: 'Account', choices: [{ value: 'test', label: 'Sandbox (no real money)' }, { value: 'live', label: 'Live (payments are real)' }] },
       { key: 'REVOLUT_SECRET_KEY', label: 'Secret key', secret: true, check: (v) => (/^sk_[A-Za-z0-9_-]{10,}$/.test(v) ? '' : 'A Revolut secret key starts with sk_.') },
+    ],
+  },
+  {
+    id: 'zoho',
+    section: CUSTOMERS,
+    title: 'Zoho CRM',
+    test: 'Connect and test',
+    about: 'Every customer account becomes a contact in Zoho CRM and every payment in the store a deal, within a minute. One way only: nothing is read back. Deleting an account here deletes its contact there. Company orders are not sent.',
+    steps: [
+      'Open the [Zoho API console](https://api-console.zoho.com/) with the account your CRM is in, choose Add Client, Self Client, and copy the client ID and secret below. Choose the region your Zoho address ends in.',
+      'In the same Self Client, open Generate Code. Scope: ZohoCRM.modules.contacts.ALL,ZohoCRM.modules.deals.ALL. Choose 10 minutes, write any description, and press Create.',
+      'Paste the code below, press Save, and right after that “Connect and test”. The code works once and only for those minutes; the lasting access it gives is kept here.',
+      'Deals need stages that exist in your CRM. The two below are Zoho’s own names. If you use pipelines, write the pipeline’s name too.',
+      'You are sending customer data to Zoho: accept its [data processing addendum](https://www.zoho.com/gdpr.html) first. The [privacy page](/privacy) names Zoho as soon as the sending is on.',
+      'Switch on the sending and press Save. “Connect and test” then says how many contacts and deals are there, and what Zoho refused.',
+    ],
+    fields: [
+      { key: 'ZOHO_SYNC', label: 'Send customers and payments', choices: [{ value: 'off', label: 'No' }, { value: 'on', label: 'Yes' }] },
+      { key: 'ZOHO_REGION', label: 'Region', choices: Object.entries(ZOHO_REGIONS).map(([value, r]) => ({ value, label: r.label })) },
+      { key: 'ZOHO_CLIENT_ID', label: 'Client ID', check: (v) => (/^1000\.[A-Za-z0-9]{10,}$/.test(v) ? '' : 'A Zoho client ID starts with 1000.') },
+      { key: 'ZOHO_CLIENT_SECRET', label: 'Client secret', secret: true },
+      { key: 'ZOHO_GRANT_CODE', label: 'New grant code', secret: true, hint: 'Only to connect, or to connect again.', check: (v) => (/^1000\.[A-Za-z0-9.]{20,}$/.test(v) ? '' : 'A grant code starts with 1000.') },
+      { key: 'ZOHO_CURRENCY', label: 'Currency of your CRM', hint: 'Other currencies are converted with the day’s rate; the exact payment is in the deal’s description.', choices: CURRENCIES.map((c) => ({ value: c, label: c.toUpperCase() })) },
+      { key: 'ZOHO_STAGE_WON', label: 'Stage of a paid deal', hint: 'Closed Won when empty.' },
+      { key: 'ZOHO_STAGE_LOST', label: 'Stage of a refunded deal', hint: 'Closed Lost when empty.' },
+      { key: 'ZOHO_PIPELINE', label: 'Pipeline (optional)' },
+    ],
+  },
+  {
+    id: 'privacy',
+    section: CUSTOMERS,
+    title: 'Privacy (GDPR)',
+    about: 'Who is responsible for the customers’ data, as the law wants it named on the [privacy page](/privacy). Customers download and delete their data themselves in their account. IP addresses, unpaid checkouts and old requests are removed by themselves.',
+    steps: [
+      'Fill in the company’s full legal name, its postal address, and an address people can write to about their data.',
+      'Set for how many years your country wants payment records kept. After that, names and addresses are removed from them.',
+      'Let a lawyer read the [privacy page](/privacy) before you rely on it. It describes what this app does, not everything your company does.',
+    ],
+    fields: [
+      { key: 'LEGAL_NAME', label: 'Legal name of the company' },
+      { key: 'LEGAL_ADDRESS', label: 'Postal address' },
+      { key: 'PRIVACY_EMAIL', label: 'Email address for questions about data', hint: 'Shown on the privacy page.', check: email },
+      { key: 'RECORD_YEARS', label: 'Keep payment records for this many years', hint: '7 when empty.', check: (v) => (/^\d{1,2}$/.test(v) && Number(v) >= 1 && Number(v) <= 30 ? '' : 'Enter a whole number from 1 to 30.') },
     ],
   },
   {

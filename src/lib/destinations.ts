@@ -25,3 +25,9 @@ const codes = new Map([...slugs].map(([code, s]) => [s, code]));
 /** The address of a destination's page: /esim/france. The English name, in every language. */
 export const placePath = (code: string) => `/esim/${slugs.get(code) || code.toLowerCase()}`;
 export const placeOfSlug = (s: string) => codes.get(s) || '';
+
+/** Every country by its name in the visitor's language, for the lists people choose from. */
+export function countryNames(locale: string): { code: string; name: string }[] {
+  const names = new Intl.DisplayNames([locale, 'en'], { type: 'region' });
+  return COUNTRY_CODES.map((code) => ({ code, name: names.of(code) || code })).sort((a, b) => a.name.localeCompare(b.name, locale));
+}

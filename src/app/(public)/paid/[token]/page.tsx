@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getLocale, getTranslator } from '@/lib/i18n';
+import BuySteps from '@/components/BuySteps';
 import { checkRevolut, purchaseForBuyer } from '@/lib/firsty/payments';
 
 /**
@@ -24,7 +25,7 @@ export default async function PaidPage({ params }: { params: Promise<{ token: st
     await checkRevolut(p.ask).catch(() => null);
     p = purchaseForBuyer(token);
   }
-  if (p?.state === 'ready') redirect(`/i/${p.installToken}`);
+  if (p?.state === 'ready') redirect(p.extended ? `/account/plan/${p.extended}?added=1` : `/i/${p.installToken}`);
   const waiting = p?.state === 'confirming' || p?.state === 'preparing';
 
   return (
@@ -32,6 +33,7 @@ export default async function PaidPage({ params }: { params: Promise<{ token: st
       {/* While waiting, the page asks again every few seconds. */}
       {waiting && <meta httpEquiv="refresh" content="4" />}
       <div className="rh-wrap rh-esim" style={{ position: 'relative', zIndex: 2 }} role="status" aria-live="polite">
+        {waiting && !p?.extended && <BuySteps now={p?.state === 'confirming' ? 4 : 5} t={t} />}
         {!p && (
           <>
             <h1>{t('Link not recognised')}</h1>
@@ -47,7 +49,7 @@ export default async function PaidPage({ params }: { params: Promise<{ token: st
         {p?.state === 'preparing' && (
           <>
             <h1>{t('Payment received')}</h1>
-            <p className="lead">{t('Your eSIM is being prepared. This page opens it when it is ready, and we email it to you as well.')}</p>
+            <p className="lead">{p.extended ? t('Your plan is being added to your eSIM.') : t('Your eSIM is being prepared. This page opens it when it is ready, and we email it to you as well.')}</p>
             <p className="rh-esim-fine rh-ltr">{p.email}</p>
           </>
         )}

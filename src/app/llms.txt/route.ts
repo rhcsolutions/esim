@@ -17,7 +17,7 @@ export function GET() {
 
 - An eSIM is a SIM card built into the phone. The phone must support eSIM and must not be locked to a network.
 - The plans are for mobile data. The traveller's own SIM stays in the phone for calls, texts and WhatsApp.
-- To buy, a customer gives a name and an email address. The store has no advertising trackers. Card details go to the payment provider only.
+- To buy, a customer makes an account with a name, an email address and a country. The store has no advertising trackers. Card details go to the payment provider only.
 - Install before leaving, on Wi-Fi. On arrival, switch the eSIM on and allow data roaming for it.
 - Prices below are the lowest plan per destination, in ${defaultCurrency().toUpperCase()}. The store shows other currencies too, and the price on the page is the one that counts.
 

@@ -6,6 +6,7 @@ import StoreBrowse from '@/components/StoreBrowse';
 import { BusinessForm } from '@/components/StoreForm';
 import StoreQuestions from '@/components/StoreQuestions';
 import { payLogosFor } from '@/lib/firsty/payments';
+import { currentCustomer } from '@/lib/customers';
 import { getLocale, getPathIn, getTranslator, getUrlLang } from '@/lib/i18n';
 import { jsonLd, ORGANIZATION, storeMetadata } from '@/lib/seo';
 import { getSecret, publicUrl } from '@/lib/settings';
@@ -58,6 +59,7 @@ export default async function StorePage({ searchParams }: { searchParams: Promis
         <div className="rh-wrap">
           <h1>{t('Mobile data for your trip')}</h1>
           <p className="lead">{t('Choose a destination and your eSIM arrives by email, ready to install.')}</p>
+          {!(await currentCustomer()) && <p className="rh-join"><a className="rh-btn rh-btn-pri" href="/account/register?next=%2F">{t('Create my account')}</a> <span>{t('First your account, then the destination and plan. After paying you get the QR code on screen and by email.')}</span></p>}
           {places.length > 0 && <StoreBrowse places={places} />}
         </div>
       </section>

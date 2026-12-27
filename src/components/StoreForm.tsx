@@ -42,7 +42,7 @@ function useSend(siteKey: string) {
       const ok = res.ok && !!j?.ok;
       setOutcome({ ok, text: typeof j?.message === 'string' && j.message ? t(j.message) : t('Something went wrong. Please try again, or contact us.') });
       if (ok && isPaymentPage(j.checkoutUrl)) { leaving = true; window.location.assign(j.checkoutUrl); }
-      if (res.status === 409) router.refresh(); // the price moved: show the new one
+      if (res.status === 409 || res.status === 401) router.refresh(); // the price moved, or the session ended: show how it is now
     } catch {
       setOutcome({ ok: false, text: t('Something went wrong. Please try again, or contact us.') });
     }
@@ -88,28 +88,22 @@ function Trap({ value, set }: { value: string; set: (v: string) => void }) {
   );
 }
 
-export function BuyForm({ plans, ways, currency, destination, siteKey, me, logos, payLabel }: { plans: Plan[]; ways: string[]; currency: string; destination: string; siteKey: string; me?: { name: string; email: string }; logos: PayMethod[]; payLabel: string }) {
+/** `me` is set once the visitor is registered in full; before that the plans lead to the registration. `extend`: the eSIM the plan is added to. */
+export function BuyForm({ plans, plan: wanted, ways, currency, destination, siteKey, me, signedIn, here, extend, logos, payLabel }: { plans: Plan[]; plan?: string; ways: string[]; currency: string; destination: string; siteKey: string; me?: { name: string; email: string }; signedIn: boolean; here: string; extend?: string; logos: PayMethod[]; payLabel: string }) {
   const { t, token, busy, outcome, send, check, hint, answer } = useSend(siteKey);
-  const [picked, setPicked] = useState(plans[Math.min(2, plans.length - 1)]?.id || '');
+  const [picked, setPicked] = useState(plans.find((p) => p.id === wanted)?.id || plans[Math.min(2, plans.length - 1)]?.id || '');
   const [way, setWay] = useState(ways[0] || '');
-  const [name, setName] = useState(me?.name || '');
-  const [email, setEmail] = useState(me?.email || '');
+  const [agreed, setAgreed] = useState(false);
   const [website, setWebsite] = useState('');
-  const [errors, setErrors] = useState<Record<string, string>>({});
   const plan = plans.find((p) => p.id === picked) || plans[0];
   const canPay = ways.length > 0;
 
   const submit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const found: Record<string, string> = {};
-    if (!name.trim()) found.name = t('Enter your name.');
-    if (!EMAIL.test(email.trim())) found.email = t('That email address does not look right.');
-    setErrors(found);
-    if (Object.keys(found).length) return void focusFirst(e.currentTarget);
-    if (!token || busy) return;
+    if (!me || !token || busy || (canPay && !agreed)) return;
     send(canPay
-      ? { kind: 'buy', name, email, website, offerId: plan.id, provider: way, currency, amount: plan.amount }
-      : { kind: 'request', name, email, website, destination, message: `${plan.size}, ${plan.valid}, ${plan.price}` });
+      ? { kind: 'buy', website, offerId: plan.id, provider: way, currency, amount: plan.amount, agreed, ...(extend ? { extend } : {}) }
+      : { kind: 'request', ...me, website, destination, message: `${plan.size}, ${plan.valid}, ${plan.price}` });
   };
 
   return (
@@ -127,10 +121,15 @@ export function BuyForm({ plans, ways, currency, destination, siteKey, me, logos
       </fieldset>
       <div className="rh-form rh-esim-form">
         <p className="rh-total"><span><bdi className="rh-ltr">{plan.size}</bdi> · {plan.valid}</span><b className="rh-ltr">{plan.price}</b></p>
-        {outcome?.ok && !busy ? answer : (
+        {outcome?.ok && !busy ? answer : !me ? (
           <>
-            <Field id="buy-name" label={t('Full name')} error={errors.name}><input id="buy-name" type="text" required autoComplete="name" maxLength={120} value={name} onChange={(e) => setName(e.target.value)} {...wrong('buy-name', errors.name)} /></Field>
-            <Field id="buy-email" label={t('Email')} error={errors.email}><input id="buy-email" type="email" required autoComplete="email" inputMode="email" maxLength={200} value={email} onChange={(e) => setEmail(e.target.value)} {...wrong('buy-email', errors.email)} /></Field>
+            <p>{t('To buy, you need an account with a confirmed email address. It takes a minute.')}</p>
+            <a className="rh-btn rh-btn-pri rh-submit" href={`/account/register?next=${encodeURIComponent(`${here}?plan=${plan.id}`)}`}>{signedIn ? t('Finish my registration') : t('Create my account')}</a>
+            {!signedIn && <p className="rh-form-note"><a href={`/account/login?next=${encodeURIComponent(`${here}?plan=${plan.id}`)}`}>{t('I already have an account')}</a></p>}
+          </>
+        ) : (
+          <>
+            <p className="rh-buyer">{extend ? t('The plan is added to the eSIM you already have.') : t('Your eSIM goes to:')} <strong>{me.name}</strong> <bdi className="rh-ltr">{me.email}</bdi> <a href="/account/settings">{t('Change')}</a></p>
             {ways.length > 1 && (
               <fieldset className="rh-esim-kind">
                 <legend>{t('Pay with')}</legend>
@@ -138,14 +137,20 @@ export function BuyForm({ plans, ways, currency, destination, siteKey, me, logos
               </fieldset>
             )}
             <Trap value={website} set={setWebsite} />
+            {canPay && (
+              <label className="rh-check">
+                <input id="buy-agree" type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
+                <span>{extend ? t('Add the plan right away. I know that I then lose my 14-day right to withdraw.') : t('Deliver my eSIM right away. I know that I lose my 14-day right to withdraw once it is installed.')}</span>
+              </label>
+            )}
             {check}
-            <button type="submit" className="rh-btn rh-btn-pri rh-submit" disabled={busy || !token}>{busy ? (canPay ? t('Opening the payment page…') : t('Sending…')) : canPay ? t('Continue to payment') : t('Send request')}</button>
+            <button type="submit" className="rh-btn rh-btn-pri rh-submit" disabled={busy || !token || (canPay && !agreed)}>{busy ? (canPay ? t('Opening the payment page…') : t('Sending…')) : canPay ? t('Continue to payment') : t('Send request')}</button>
             {hint}
             {answer}
             {canPay && <PayLogos methods={logos} label={payLabel} />}
             <p className="rh-form-note">
-              {canPay ? t('You pay on the secure page of Stripe or Revolut. Your eSIM is emailed to you right after the payment.') : t('You cannot pay online yet. Send a request and we will reply by email.')}{' '}
-              {t('By submitting this form, you agree to our')} <a href="https://rhcsolutions.com/privacy">{t('privacy policy')}</a>.
+              {canPay ? t('You pay on the secure page of Stripe or Revolut.') : t('You cannot pay online yet. Send a request and we will reply by email.')}{' '}
+              {t('By submitting this form, you agree to our')} <a href="/privacy">{t('privacy policy')}</a>.
             </p>
           </>
         )}
@@ -195,7 +200,7 @@ function BusinessFields({ from, siteKey }: { from: number; siteKey: string }) {
       <button type="submit" className="rh-btn rh-btn-pri rh-submit" disabled={busy || !token}>{busy ? t('Sending…') : t('Send request')}</button>
       {hint}
       {answer}
-      <p className="rh-form-note">{t('By submitting this form, you agree to our')} <a href="https://rhcsolutions.com/privacy">{t('privacy policy')}</a>.</p>
+      <p className="rh-form-note">{t('By submitting this form, you agree to our')} <a href="/privacy">{t('privacy policy')}</a>.</p>
     </form>
   );
 }

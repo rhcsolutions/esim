@@ -47,6 +47,9 @@ export interface FirstyOrder {
   installedAt: string;
   activatedAt: string;
   terminatedAt: string;
+  /** The customer asked to cancel it: '' never, 'asked' waiting for the owner, 'declined', or 'done'. */
+  cancelState: '' | 'asked' | 'declined' | 'done';
+  cancelAt: string;
 }
 
 let db: Db | null = null;
@@ -86,6 +89,8 @@ function store(): Db {
     ['installed_at', "TEXT NOT NULL DEFAULT ''"],
     ['activated_at', "TEXT NOT NULL DEFAULT ''"],
     ['terminated_at', "TEXT NOT NULL DEFAULT ''"],
+    ['cancel_state', "TEXT NOT NULL DEFAULT ''"],
+    ['cancel_at', "TEXT NOT NULL DEFAULT ''"],
   ] as const) {
     if (!have.has(name)) db.exec(`ALTER TABLE orders ADD COLUMN ${name} ${ddl}`);
   }
@@ -220,7 +225,7 @@ function store(): Db {
     for (const [name, ddl] of Object.entries(columns)) if (!known.has(name)) db!.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${ddl}`);
   };
   add('offers', { megabytes: 'INTEGER NOT NULL DEFAULT 0', days: 'INTEGER NOT NULL DEFAULT 0', coverage: "TEXT NOT NULL DEFAULT ''" });
-  add('purchases', { provider: "TEXT NOT NULL DEFAULT 'stripe'", batch_id: "TEXT NOT NULL DEFAULT ''" });
+  add('purchases', { provider: "TEXT NOT NULL DEFAULT 'stripe'", batch_id: "TEXT NOT NULL DEFAULT ''", extends_order: "TEXT NOT NULL DEFAULT ''", package_key: "TEXT NOT NULL DEFAULT ''", agreed_at: "TEXT NOT NULL DEFAULT ''" });
   db.exec('CREATE INDEX IF NOT EXISTS purchases_batch ON purchases(batch_id)');
   return db;
 }
@@ -253,6 +258,8 @@ function fromRow(r: any): FirstyOrder {
     installedAt: r.installed_at || '',
     activatedAt: r.activated_at || '',
     terminatedAt: r.terminated_at || '',
+    cancelState: r.cancel_state || '',
+    cancelAt: r.cancel_at || '',
   };
 }
 
@@ -335,7 +342,7 @@ export function esimsOfEmail(email: string, limit = 100): (FirstyOrder & Sold)[]
   const rows = store()
     .prepare(
       `SELECT o.*, p.destination AS sold_to, p.batch_id, f.megabytes, f.days FROM orders o
-       LEFT JOIN purchases p ON p.order_id = o.id LEFT JOIN offers f ON f.id = p.offer_id
+       LEFT JOIN purchases p ON p.order_id = o.id AND p.extends_order = '' LEFT JOIN offers f ON f.id = p.offer_id
        WHERE lower(o.customer_email) = ? AND o.status <> 'failed' GROUP BY o.id ORDER BY o.created_at DESC LIMIT ?`,
     )
     .all(email, limit) as any[];
@@ -351,6 +358,81 @@ export function paymentsOfEmail(email: string, limit = 100): (Purchase & Sold)[]
     )
     .all(email, limit) as any[];
   return rows.map((r) => ({ ...purchaseFromRow(r), ...soldFrom(r) }));
+}
+
+// ---- The customer's own rights over what is kept about them
+
+/** A paid order still on its way for this address: its eSIM is not there yet. */
+export function unfinishedFor(email: string): boolean {
+  return !!store()
+    .prepare("SELECT 1 FROM purchases WHERE lower(email) = ? AND batch_id = '' AND (status = 'paid' OR (status = 'fulfilled' AND order_id = '')) LIMIT 1")
+    .get(email);
+}
+
+/**
+ * The owner of an account moved to another proven address: their records follow.
+ * In a company's own order list the worker keeps the address the company typed.
+ */
+export function moveRecords(from: string, to: string): void {
+  store().prepare('UPDATE orders SET customer_email = ? WHERE lower(customer_email) = ?').run(to, from);
+  store().prepare("UPDATE purchases SET email = ? WHERE lower(email) = ? AND batch_id = ''").run(to, from);
+  store().prepare('UPDATE registrations SET email = ? WHERE lower(email) = ?').run(to, from);
+}
+
+export const ERASED_NAME = 'Deleted customer';
+
+/**
+ * Erase a person from everything that does not have to be kept. Payments keep
+ * the name and address until the bookkeeping period ends (applyRetention).
+ */
+export function eraseRecords(email: string): void {
+  store().prepare("UPDATE orders SET customer_name = ?, customer_email = '' WHERE lower(customer_email) = ?").run(ERASED_NAME, email);
+  store().prepare("UPDATE purchases SET ip = '' WHERE lower(email) = ?").run(email);
+  store().prepare("UPDATE registrations SET status = CASE WHEN status = 'waiting' THEN 'declined' ELSE status END, name = ?, email = '', message = '', ip = '' WHERE lower(email) = ?").run(ERASED_NAME, email);
+}
+
+/** How long things are kept, in days. The privacy page names the same numbers. */
+export const KEEP_IP_DAYS = 30;
+export const KEEP_UNPAID_DAYS = 90;
+export const KEEP_REQUEST_DAYS = 365;
+
+/** Remove personal details whose time is up. Amounts, plans and dates stay, for the books. */
+export function applyRetention(recordYears: number, now = Date.now()): number {
+  const ago = (days: number) => new Date(now - days * 86400_000).toISOString();
+  const d = store();
+  let n = 0;
+  const run = (sql: string, ...v: string[]) => { n += Number(d.prepare(sql).run(...v).changes); };
+  for (const t of ['purchases', 'registrations']) run(`UPDATE ${t} SET ip = '' WHERE ip <> '' AND created_at < ?`, ago(KEEP_IP_DAYS));
+  run("UPDATE purchases SET name = '', email = '' WHERE email <> '' AND status IN ('pending', 'expired') AND created_at < ?", ago(KEEP_UNPAID_DAYS));
+  run("UPDATE registrations SET name = '', email = '', message = '' WHERE email <> '' AND status <> 'waiting' AND updated_at < ?", ago(KEEP_REQUEST_DAYS));
+  const books = ago(Math.round(recordYears * 365.25));
+  run("UPDATE purchases SET name = '', email = '' WHERE email <> '' AND created_at < ?", books);
+  run("UPDATE orders SET customer_name = '', customer_email = '' WHERE customer_email <> '' AND created_at < ?", books);
+  return n;
+}
+
+/** The requests and gift codes sent from this address, for the customer's copy of their data. */
+export function registrationsOfEmail(email: string): Registration[] {
+  return (store().prepare('SELECT * FROM registrations WHERE lower(email) = ? ORDER BY created_at DESC').all(email) as any[]).map(regFromRow);
+}
+
+// ---- Cancelling
+
+/** Move a cancellation on, only from the state it is expected in: a double press counts once. */
+export function claimCancel(id: string, from: FirstyOrder['cancelState'][], to: FirstyOrder['cancelState']): boolean {
+  return store().prepare(`UPDATE orders SET cancel_state = ?, cancel_at = ? WHERE id = ? AND cancel_state IN (${from.map(() => '?').join(', ')})`).run(to, new Date().toISOString(), id, ...from).changes === 1;
+}
+export function cancelRequests(): FirstyOrder[] {
+  return (store().prepare("SELECT * FROM orders WHERE cancel_state = 'asked' ORDER BY cancel_at").all() as any[]).map(fromRow);
+}
+/** What was paid for an eSIM: the purchase that ordered it, and the plans added later. */
+export function purchasesOfOrder(orderId: string): Purchase[] {
+  return orderId ? (store().prepare('SELECT * FROM purchases WHERE order_id = ? OR extends_order = ? ORDER BY created_at').all(orderId, orderId) as any[]).map(purchaseFromRow) : [];
+}
+
+/** Payments made by people in the store, not by companies, for the CRM. */
+export function purchasesForCrm(mode: string): Purchase[] {
+  return (store().prepare("SELECT * FROM purchases WHERE status IN ('paid', 'fulfilled', 'refunded') AND paid_at <> '' AND batch_id = '' AND provider <> 'account' AND email <> '' AND mode = ? ORDER BY created_at").all(mode) as any[]).map(purchaseFromRow);
 }
 
 /** A new key for the eSIM or package order: after an error, the old key would only replay that error. */
@@ -741,6 +823,12 @@ export interface Purchase {
   provider: Provider;
   /** The company order it belongs to, if any. */
   batchId: string;
+  /** The eSIM order this adds a plan to. Empty: it buys a new eSIM. */
+  extendsOrder: string;
+  /** The idempotency key of that added plan. */
+  packageKey: string;
+  /** When the buyer asked for delivery at once and accepted what it means for the right to withdraw. */
+  agreedAt: string;
   /** Opens the buyer's status page (/paid/<token>). */
   token: string;
   status: PurchaseStatus;
@@ -770,6 +858,9 @@ function purchaseFromRow(r: any): Purchase {
     updatedAt: r.updated_at,
     provider: r.provider,
     batchId: r.batch_id,
+    extendsOrder: r.extends_order,
+    packageKey: r.package_key,
+    agreedAt: r.agreed_at,
     token: r.token,
     status: r.status,
     name: r.name,
@@ -792,15 +883,15 @@ function purchaseFromRow(r: any): Purchase {
   };
 }
 
-export function createPurchase(input: Pick<Purchase, 'name' | 'email' | 'ip' | 'offerId' | 'mode' | 'destination' | 'esimVariant' | 'planReference' | 'planName' | 'amount' | 'currency' | 'provider'> & { batchId?: string }): Purchase {
+export function createPurchase(input: Pick<Purchase, 'name' | 'email' | 'ip' | 'offerId' | 'mode' | 'destination' | 'esimVariant' | 'planReference' | 'planName' | 'amount' | 'currency' | 'provider'> & { batchId?: string; extendsOrder?: string; agreedAt?: string }): Purchase {
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
   store()
     .prepare(
-      `INSERT INTO purchases (id, created_at, updated_at, token, status, name, email, ip, offer_id, mode, destination, esim_variant, plan_reference, plan_name, amount, currency, provider, batch_id)
-       VALUES (?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO purchases (id, created_at, updated_at, token, status, name, email, ip, offer_id, mode, destination, esim_variant, plan_reference, plan_name, amount, currency, provider, batch_id, extends_order, package_key, agreed_at)
+       VALUES (?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
-    .run(id, now, now, crypto.randomBytes(16).toString('base64url'), input.name, input.email, input.ip, input.offerId, input.mode, input.destination, input.esimVariant, input.planReference, input.planName, input.amount, input.currency, input.provider, input.batchId || '');
+    .run(id, now, now, crypto.randomBytes(16).toString('base64url'), input.name, input.email, input.ip, input.offerId, input.mode, input.destination, input.esimVariant, input.planReference, input.planName, input.amount, input.currency, input.provider, input.batchId || '', input.extendsOrder || '', input.extendsOrder ? crypto.randomUUID() : '', input.agreedAt || '');
   return getPurchase(id)!;
 }
 
@@ -833,10 +924,11 @@ const PURCHASE_COLUMNS: Partial<Record<keyof Purchase, string>> = {
   paidAt: 'paid_at',
   refundedAt: 'refunded_at',
   orderId: 'order_id',
+  packageKey: 'package_key',
   error: 'error',
 };
 
-export function updatePurchase(id: string, patch: Partial<Pick<Purchase, 'status' | 'sessionId' | 'paymentIntent' | 'paidAt' | 'refundedAt' | 'orderId' | 'error'>>): Purchase | null {
+export function updatePurchase(id: string, patch: Partial<Pick<Purchase, 'status' | 'sessionId' | 'paymentIntent' | 'paidAt' | 'refundedAt' | 'orderId' | 'packageKey' | 'error'>>): Purchase | null {
   const sets: string[] = [];
   const values: (string | number | null)[] = [];
   for (const [k, v] of Object.entries(patch)) {

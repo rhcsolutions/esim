@@ -5,7 +5,8 @@
 import QRCode from 'qrcode';
 import { shell, h1, h2, p, small, button, panel, link, esc, E } from '@/lib/email-ui';
 import { getHandover, InputError, type Handover } from './index';
-import { ensureInstallToken, getOrder, updateOrder } from './store';
+import { ensureInstallToken, getOrder, updateOrder, type FirstyOrder, type Purchase } from './store';
+import { money } from './money';
 import { sendCustomerEmail, siteUrl } from './notify';
 
 export function installUrl(token: string): string {
@@ -41,7 +42,7 @@ function installHtml(h: Handover, pageUrl: string): string {
 
     h2('After installing'),
     p('1. Keep the eSIM switched off until you arrive, unless your plan already covers where you are.<br>2. On arrival, switch the eSIM on and allow <strong>data roaming</strong> for it.<br>3. Choose it as the line for mobile data.'),
-    p(`All your eSIMs and the data left on them: ${link('open my account', `${siteUrl()}/account`)}. Sign in with this email address; there is no password.`),
+    p(`All your eSIMs and the data left on them: ${link('open my account', `${siteUrl()}/account`)}. Sign in with this email address.`),
     p(`Keep this email: it installs the eSIM, so do not forward it. Questions? Reply to this email or ${link('contact us', 'https://rhcsolutions.com/contact')}.`),
   ].join('');
 
@@ -80,3 +81,17 @@ export async function sendInstallEmail(orderId: string, toOverride = ''): Promis
   if (sent.ok) updateOrder(orderId, { emailedAt: new Date().toISOString() });
   return { ...sent, to };
 }
+
+const account = () => link('open my account', `${siteUrl()}/account`);
+const note = (order: FirstyOrder, subject: string, parts: string[]) =>
+  sendCustomerEmail({ to: order.customerEmail, name: order.customerName, subject, html: shell([h1(subject), ...parts.map((x) => p(x)), p(`Questions? Reply to this email or ${link('contact us', 'https://rhcsolutions.com/contact')}.`)].join(''), { preheader: subject, footer: 'You are receiving this email because of an eSIM ordered for this address at RHC Solutions.' }) });
+
+/** A plan was added to an eSIM the customer already has. */
+export const sendPlanAddedEmail = (order: FirstyOrder, x: Purchase) =>
+  note(order, 'Your plan was added', [`<strong>${esc(x.planName)}</strong> is now on the eSIM you already have. There is nothing to install again.`, `Paid: ${esc(money(x.amount, x.currency))}. See the data left: ${account()}.`]);
+
+/** The answer to a request to cancel. */
+export const sendCancelAnswer = (order: FirstyOrder, accepted: boolean) =>
+  accepted
+    ? note(order, 'Your eSIM is cancelled', [`We cancelled <strong>${esc(order.planName)}</strong> and sent the money back the way you paid. Your bank may take a few days to show it.`, 'The eSIM can no longer be installed.'])
+    : note(order, 'Your eSIM was not cancelled', [`We could not cancel <strong>${esc(order.planName)}</strong>, so it stays yours and keeps working: ${account()}.`]);

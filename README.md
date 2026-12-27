@@ -8,13 +8,16 @@ It took over the eSIM pages that used to live on rhcsolutions.com.
 
 | Address | What it is |
 |---|---|
-| `/` | Public page: use a gift code, ask for an eSIM, or buy one by card |
+| `/` | Public page: use a gift code, or choose a destination |
 | `/i/<token>` | A customer's private install page (QR code, install links) |
 | `/paid/<token>` | Where a buyer waits after paying |
 | `/esim/france`, `/de/esim/france` | The plans of one destination, with an address for each language |
-| `/account` | Customer account: my eSIMs with the data left, orders, name, devices. Signing in is an emailed code, no password |
+| `/account/register` | How a customer buys: register (name, email, country), confirm the address with an emailed code, choose a plan, pay, get the QR code on screen and by email |
+| `/account` | Customer account: my eSIMs with the data left, orders, name, country, email address, password, devices, a copy of their data, deleting the account. Signing in is an emailed code, or a password for those who set one |
+| `/account/plan/<order>` | Add a plan to an eSIM the customer has, or ask to cancel one that is not installed |
+| `/privacy` | The privacy policy. It names only the services that are switched on |
 | `/admin` | eSIMs: orders, gift codes, requests, alerts, payments (Stripe, Revolut, refunds), rate card and price list |
-| `/admin/settings` | Selling (Firsty, store, Stripe, Revolut), messages (email, Telegram), protection and development (Turnstile, GitHub), each with a test button. Super admins only |
+| `/admin/settings` | Selling (Firsty, store, Stripe, Revolut), customers (Zoho CRM, privacy), messages (email, Telegram), protection and development (Turnstile, GitHub), each with a test button. Super admins only |
 | `/admin/account` | Your profile, password, two-step sign-in, language and currency, devices. For super admins also people and companies |
 | `/admin/company` | For a company's manager: one order for many workers, by card, Revolut or on account |
 | `/healthz` | `{"state":"preparing"｜"ready"｜"failed"}`, for checking a deploy |
@@ -41,6 +44,18 @@ A second pm2 process, `esim-sync` (`scripts/auto-sync.sh`), commits edits made o
 Everything is in `data/esim.db` (owner-only, never committed): settings and secrets, admin accounts, customer accounts, orders, gift codes, requests, prices, purchases. A copy is made once a day in `data/backups/` and the last 14 are kept. **Back up the `data` folder**; nothing else on the server needs to be kept.
 
 There are no `.env` files. Settings are edited on `/admin/settings`; secrets are never shown again after saving.
+
+## Plans in Stripe and Revolut
+
+Every plan on the price list is kept as a product in Stripe, with its price as the default price: new plans, changed prices and plans taken off sale follow within a minute. A restricted Stripe key needs **Products: Write** and **Prices: Write** for it; without them selling goes on, and `/admin` says what is missing. The price list here decides, and nothing is read back. Revolut has no product list for one-time sales, so there each order carries the plan as a line.
+
+## Zoho CRM
+
+Off until it is switched on in Settings. Then every registered customer becomes a contact and every payment of theirs a deal, within a minute; refunds move the deal to the lost stage, and deleting an account deletes the contact. Nothing is read back from Zoho, and what companies buy for their workers is not sent. To connect, make a Self Client in Zoho's API console; the steps are next to the fields in Settings.
+
+## Personal data
+
+Customers download and delete their data themselves. Once a day the app removes what is past its time: IP addresses after 30 days, unpaid checkouts after 90, answered requests after a year, names on payment records after the years set in Settings (7 by default). Fill in the company's legal name and address under Settings, Privacy.
 
 ## First set-up: the move from rhcsolutions.com
 

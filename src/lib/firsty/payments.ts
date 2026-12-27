@@ -9,10 +9,12 @@
 // so events for other products on the same account are ignored here.
 import { getSecret, setSecrets, deleteSecret } from '@/lib/settings';
 import type { Company } from '../auth';
-import { inTransaction } from '../db';
+import { canBuy, type Customer } from '../customers';
+import { database, inTransaction } from '../db';
 import { businessPrice, CURRENCIES } from '../fx';
 import { businessOffer, priceIn, storeCurrencies } from '../store-settings';
-import { client, describeError, InputError, lookupPlan, orderEsim, plansFor, REAL_VARIANT, retryOrder, type FirstyOrder } from './index';
+import { addPlan, client, describeError, InputError, lookupPlan, orderEsim, plansFor, REAL_VARIANT, retryOrder, terminateEsim, type FirstyOrder } from './index';
+import { isFirstyError } from './client';
 import { COUNTRY_CODES, REGIONS } from './countries';
 import { placePath } from '@/lib/destinations';
 import { methodsOn, payLogos, type PayMethod } from '@/lib/pay-methods';
@@ -25,6 +27,10 @@ import {
   createBatch,
   createOffer,
   batchesOf,
+  cancelRequests,
+  claimCancel,
+  newKey,
+  purchasesOfOrder,
   findBatchByIntent,
   findBatchBySession,
   findPurchaseBySession,
@@ -52,7 +58,8 @@ import {
   type Provider,
   type Purchase,
 } from './store';
-import { sendInstallEmail } from './email';
+import { sendCancelAnswer, sendInstallEmail, sendPlanAddedEmail } from './email';
+import crypto from 'crypto';
 import { alertOwner, siteUrl } from './notify';
 import { money } from './money';
 
@@ -360,31 +367,42 @@ async function checkoutBroken(provider: Provider, why: string): Promise<void> {
 const STRIPE_LOCALES = 'bg cs da de el en es et fi fr hr hu it lt lv mt nl pl pt ro ru sk sl sv'.split(' ');
 
 /** Open the provider's payment page. Answers its address and the provider's id for the payment. */
-async function openCheckout(provider: Provider, x: { reference: string; tag: string; title: string; summary: string; unit: number; quantity: number; currency: string; email: string; name: string; successUrl: string; cancelUrl: string; locale: string; invoice: boolean }): Promise<{ id: string; url: string }> {
+async function openCheckout(provider: Provider, x: { offer: Offer; reference: string; tag: string; title: string; summary: string; unit: number; quantity: number; currency: string; email: string; name: string; successUrl: string; cancelUrl: string; locale: string; invoice: boolean }): Promise<{ id: string; url: string }> {
   if (provider === 'revolut') {
-    const o = await revolut.createOrder({ reference: x.reference, amount: x.unit * x.quantity, currency: x.currency, description: x.quantity > 1 ? `${x.quantity} × ${x.title}` : x.title, email: x.email, name: x.name, redirectUrl: x.successUrl });
+    const o = await revolut.createOrder({ reference: x.reference, amount: x.unit * x.quantity, currency: x.currency, description: x.quantity > 1 ? `${x.quantity} × ${x.title}` : x.title, email: x.email, name: x.name, redirectUrl: x.successUrl, item: { id: x.offer.id, name: x.title, description: x.summary, unit: x.unit, quantity: x.quantity, url: `${siteUrl()}${placePath(x.offer.destination)}` } });
     return { id: o.id, url: o.checkoutUrl };
   }
-  return stripe.checkout({
-    reference: x.reference, name: x.title, description: x.summary, amount: x.unit, quantity: x.quantity, currency: x.currency, email: x.email,
+  const session = (product: string) => stripe.checkout({
+    product, reference: x.reference, name: x.title, description: x.summary, amount: x.unit, quantity: x.quantity, currency: x.currency, email: x.email,
     successUrl: x.successUrl, cancelUrl: x.cancelUrl, metadata: { [x.tag]: x.reference }, invoice: x.invoice,
     locale: x.locale === 'no' ? 'nb' : STRIPE_LOCALES.includes(x.locale) ? x.locale : 'auto',
   });
+  const product = syncedProduct(x.offer.id);
+  try {
+    return await session(product);
+  } catch (e) {
+    // Someone removed or archived the product in Stripe: the sale goes on without it.
+    if (product && e instanceof StripeError && (e.status === 400 || e.status === 404)) return session('');
+    throw e;
+  }
 }
 
 const PRICE_MOVED = 'The price has just been updated. Check it and try again.';
 
 /** A visitor chose a plan: open the payment page for it. Nothing is ordered here. */
-export async function startPurchase(raw: { name?: unknown; email?: unknown; offerId?: unknown; provider?: unknown; currency?: unknown; amount?: unknown; locale?: unknown }, ip: string): Promise<BuyResult> {
-  const name = text(raw.name, 120);
-  const email = text(raw.email, 200).toLowerCase();
-  if (!name) return { ok: false, status: 400, message: 'Enter your name.' };
-  if (!EMAIL.test(email)) return { ok: false, status: 400, message: 'That email address does not look right.' };
+export async function startPurchase(raw: { offerId?: unknown; provider?: unknown; currency?: unknown; amount?: unknown; locale?: unknown; agreed?: unknown; extend?: unknown }, ip: string, me: Customer | null): Promise<BuyResult> {
+  // Name and address come from the account: the address is proven, so the eSIM cannot go astray.
+  if (!me || !canBuy(me)) return { ok: false, status: 401, message: 'Create your account or sign in to buy an eSIM.' };
+  if (raw.agreed !== true) return { ok: false, status: 400, message: 'Tick the box to go on.' };
+  const { name, email } = me;
   const mode = client().describe().mode;
   const provider = payWays().find((w) => w === raw.provider);
   if (!provider) return { ok: false, status: 400, message: 'Card payment is not available right now. Please try again later, or contact us.' };
   const offer = getOffer(String(raw.offerId || ''));
   if (!offer || !offer.active || offer.mode !== mode) return { ok: false, status: 400, message: 'This plan is not on sale right now. Choose another one.' };
+  // Adding a plan: only to an eSIM of this customer that can still take one.
+  const esim = raw.extend ? extendable(String(raw.extend), me) : null;
+  if (raw.extend && (!esim || esim.esimVariant !== offer.esimVariant)) return { ok: false, status: 400, message: 'No plan can be added to this eSIM.' };
   if (purchasesBy(ip, new Date(Date.now() - HOUR).toISOString()) >= 10) return { ok: false, status: 429, message: 'Too many attempts. Try again in an hour.' };
 
   // The customer pays exactly what the page showed them, or is asked to look again.
@@ -409,9 +427,12 @@ export async function startPurchase(raw: { name?: unknown; email?: unknown; offe
     planName: offer.planName,
     amount,
     currency,
+    extendsOrder: esim?.id,
+    agreedAt: new Date().toISOString(),
   });
   try {
     const session = await openCheckout(provider, {
+      offer,
       reference: purchase.id,
       tag: 'esim_purchase',
       title: `Travel eSIM: ${offer.planName}`,
@@ -422,7 +443,7 @@ export async function startPurchase(raw: { name?: unknown; email?: unknown; offe
       email,
       name,
       successUrl: `${siteUrl()}/paid/${purchase.token}`,
-      cancelUrl: `${siteUrl()}${placePath(offer.destination)}`,
+      cancelUrl: `${siteUrl()}${esim ? `/account/plan/${esim.id}` : placePath(offer.destination)}`,
       locale: String(raw.locale || ''),
       invoice: false,
     });
@@ -434,6 +455,80 @@ export async function startPurchase(raw: { name?: unknown; email?: unknown; offe
     await checkoutBroken(provider, why);
     return { ok: false, status: 424, message: 'Card payment is not available right now. Please try again later, or contact us.' };
   }
+}
+
+/** An eSIM of this customer that is ready and not ended or being cancelled, or null. */
+export function extendable(orderId: string, me: Customer): FirstyOrder | null {
+  const o = getOrder(orderId);
+  return o && o.customerEmail.toLowerCase() === me.email && o.status === 'complete' && !o.terminatedAt && o.cancelState !== 'asked' && o.cancelState !== 'done' && o.mode === client().describe().mode ? o : null;
+}
+
+// ----------------------- The catalogue in Stripe -----------------------------
+// Every plan on sale is a product in Stripe, with its price as the default
+// price, so reports and receipts there name the plan. The store's own list
+// decides: a change made in Stripe is not read back. Revolut has no catalogue
+// for one-time products; there each order carries the plan as a line.
+
+const productId = (offerId: string) => `esim_${offerId.replace(/-/g, '')}`;
+/** Which Stripe account the products were sent to: another key may be another account. */
+const stripeAccount = () => crypto.createHash('sha256').update(getSecret(KEY)).digest('hex').slice(0, 16);
+
+let productsReady = false;
+function products() {
+  const d = database();
+  if (!productsReady) d.exec("CREATE TABLE IF NOT EXISTS stripe_products (offer_id TEXT NOT NULL, account TEXT NOT NULL, hash TEXT NOT NULL, PRIMARY KEY (offer_id, account))");
+  productsReady = true;
+  return d;
+}
+function syncedProduct(offerId: string): string {
+  return products().prepare('SELECT 1 FROM stripe_products WHERE offer_id = ? AND account = ?').get(offerId, stripeAccount()) ? productId(offerId) : '';
+}
+
+function productsToSend() {
+  const account = stripeAccount();
+  const mode = client().describe().mode;
+  const have = new Map((products().prepare('SELECT offer_id, hash FROM stripe_products WHERE account = ?').all(account) as any[]).map((r) => [r.offer_id, r.hash]));
+  const all = listOffers().filter((o) => o.mode === mode && (o.active || have.has(o.id))).map((o) => {
+    const product = { id: productId(o.id), name: `Travel eSIM: ${o.planName}`, description: o.planSummary || o.planName, active: o.active, amount: o.amount, currency: o.currency, url: `${siteUrl()}${placePath(o.destination)}`, metadata: { esim_offer: o.id, destination: o.destination, megabytes: String(o.megabytes), days: String(o.days) } };
+    return { offerId: o.id, product, hash: crypto.createHash('sha256').update(JSON.stringify(product)).digest('hex').slice(0, 32) };
+  });
+  return { account, total: all.length, open: all.filter((x) => have.get(x.offerId) !== x.hash) };
+}
+
+const P = globalThis as unknown as { __esimProducts?: { running: boolean; error: string; waitUntil: number } };
+const productState = () => (P.__esimProducts ??= { running: false, error: '', waitUntil: 0 });
+
+export function productsStatus() {
+  if (!paymentsStatus().modesMatch) return { total: 0, done: 0, running: false, error: '' };
+  const { total, open } = productsToSend();
+  return { total, done: total - open.length, running: productState().running, error: productState().error };
+}
+
+/** Called every minute by the app's clock, and by "Sync now": sends what changed on the price list to Stripe. */
+export async function productsTick(now = Date.now()): Promise<void> {
+  const s = productState();
+  // While the catalogue is being priced, wait for the final prices.
+  if (s.running || now < s.waitUntil || !paymentsStatus().modesMatch || pricingJob()?.running) return;
+  s.running = true;
+  try {
+    const { account, open } = productsToSend();
+    for (const x of open) {
+      if (account !== stripeAccount()) break; // the key was changed meanwhile
+      await stripe.saveProduct(x.product);
+      products().prepare('INSERT INTO stripe_products (offer_id, account, hash) VALUES (?, ?, ?) ON CONFLICT(offer_id, account) DO UPDATE SET hash = excluded.hash').run(x.offerId, account, x.hash);
+    }
+    s.error = '';
+  } catch (e) {
+    s.error = reason(e, 'stripe');
+    // A key without the right stays so until the owner changes it: no use asking every minute.
+    s.waitUntil = now + (e instanceof StripeError && e.status === 403 ? HOUR : 10 * 60_000);
+  } finally {
+    s.running = false;
+  }
+}
+export async function syncProductsNow(): Promise<void> {
+  productState().waitUntil = 0;
+  await productsTick();
 }
 
 // ----------------------------- Company orders ------------------------------
@@ -504,7 +599,7 @@ export async function startBatch(
   }
   try {
     const session = await openCheckout(provider, {
-      reference: batch.id, tag: 'esim_batch', title: `Travel eSIM: ${offer.planName}`, summary: offer.planSummary, unit, quantity: workers.length, currency: company.currency,
+      offer, reference: batch.id, tag: 'esim_batch', title: `Travel eSIM: ${offer.planName}`, summary: offer.planSummary, unit, quantity: workers.length, currency: company.currency,
       email: by.email, name: company.name, successUrl: `${siteUrl()}/admin/company?paid=1`, cancelUrl: `${siteUrl()}/admin/company`, locale: 'en', invoice: true,
     });
     setBatchPayment(batch.id, { sessionId: session.id });
@@ -761,6 +856,8 @@ export async function fulfilPurchase(id: string, by: string, quiet = false): Pro
   if (before.status !== 'paid') throw new InputError(before.status === 'fulfilled' ? 'The eSIM for this payment is already ordered.' : 'This payment is not waiting for an eSIM.');
   if (!claimPurchase(id, 'paid', 'fulfilled')) throw new InputError('The eSIM for this payment is being ordered.');
 
+  if (before.extendsOrder) return fulfilExtension(before);
+
   // In a company order the owner gets one message for all of it (fulfilBatch).
   const tell: typeof alertOwner = quiet ? async () => ({ delivered: false }) : alertOwner;
   let order: FirstyOrder | null = null;
@@ -818,6 +915,66 @@ export async function fulfilPurchase(id: string, by: string, quiet = false): Pro
   return { purchase, order, emailed: !!sent.ok };
 }
 
+/** A paid plan for an eSIM the customer already has. The purchase is already claimed. */
+async function fulfilExtension(p: Purchase): Promise<{ purchase: Purchase; order: FirstyOrder | null; emailed: boolean }> {
+  const order = getOrder(p.extendsOrder);
+  try {
+    if (!order || order.terminatedAt) throw new InputError('This eSIM has ended, so no plan can be added. Refund the payment.');
+    await addPlan(order, p.planReference, p.packageKey, p.id);
+  } catch (e) {
+    const why = describeError(e).error;
+    // After a clear refusal the same key would only repeat it. Without an answer the key stays, so nothing is added twice.
+    const refused = isFirstyError(e) && !e.unknownOutcome && e.status > 0;
+    const purchase = updatePurchase(p.id, { status: 'paid', error: why, ...(refused ? { packageKey: newKey() } : {}) })!;
+    await alertOwner(`PAID, BUT THE PLAN WAS NOT ADDED for ${p.name}`, [`Customer: ${who(p)}`, `Plan: ${p.planName}, for the eSIM ${order?.iccid || p.extendsOrder}`, `Paid: ${money(p.amount, p.currency)}`, `Reason: ${why}`, 'Press “Add the plan” on the payment to try again, or refund it there.', payLink(p), `Payments: ${siteUrl()}/admin`]);
+    return { purchase, order: null, emailed: false };
+  }
+  const purchase = updatePurchase(p.id, { orderId: order.id, error: '' })!;
+  const sent = await sendPlanAddedEmail(order, p).catch(() => ({ ok: false }));
+  await alertOwner(`Paid ${money(p.amount, p.currency)}: plan added for ${p.name}`, [`Customer: ${who(p)}`, `Plan: ${p.planName}`, order.iccid ? `ICCID: ${order.iccid}` : '', sent.ok ? '' : 'The confirmation email could NOT be sent.', payLink(purchase), `Orders: ${siteUrl()}/admin`]);
+  return { purchase, order, emailed: !!sent.ok };
+}
+
+// ------------------------------ Cancelling ---------------------------------
+// A customer can ask to cancel an eSIM they paid for and have not installed.
+// The owner decides: Firsty does not give the cost of an ended eSIM back.
+
+/** What would be given back when this eSIM is cancelled. Empty: it cannot be cancelled here. */
+export function cancellable(order: FirstyOrder): Purchase[] {
+  if (order.status !== 'complete' || order.terminatedAt || order.installedAt || order.activatedAt) return [];
+  const paid = purchasesOfOrder(order.id).filter((p) => p.status === 'fulfilled' && p.orderId);
+  return paid.length && paid.every((p) => !p.batchId && p.provider !== 'account') ? paid : [];
+}
+
+export async function askCancel(orderId: string, me: Customer): Promise<string> {
+  const order = extendable(orderId, me);
+  const paid = order ? cancellable(order) : [];
+  if (!order || !paid.length || !claimCancel(order.id, [''], 'asked')) return 'This eSIM cannot be cancelled here. Contact us and we will help.';
+  await alertOwner(`Cancellation asked by ${me.name}`, [`Customer: ${me.name} (${me.email})`, `Plan: ${paid.map((p) => p.planName).join(' + ')}`, `Paid: ${paid.map((p) => money(p.amount, p.currency)).join(' + ')}`, 'No phone has installed it, as far as Firsty has told us.', 'Cancel and refund, or decline:', `${siteUrl()}/admin#firsty-payments`]);
+  return '';
+}
+
+/** The owner agrees: the eSIM is ended first, so a refund never leaves one that still works. Safe to press again. */
+export async function acceptCancel(orderId: string, by: string): Promise<void> {
+  const order = getOrder(orderId);
+  if (order?.cancelState !== 'asked') throw new InputError('This request has already been decided.');
+  await terminateEsim(order);
+  for (const p of purchasesOfOrder(order.id)) if (p.status === 'fulfilled' && p.orderId) await refundPurchase(p.id, by);
+  if (claimCancel(order.id, ['asked'], 'done')) await sendCancelAnswer(order, true).catch(() => null);
+}
+
+export async function declineCancel(orderId: string): Promise<void> {
+  const order = getOrder(orderId);
+  if (!order || !claimCancel(orderId, ['asked'], 'declined')) throw new InputError('This request has already been decided.');
+  await sendCancelAnswer(order, false).catch(() => null);
+}
+
+export const cancelsForAdmin = () =>
+  cancelRequests().map((o) => {
+    const paid = purchasesOfOrder(o.id).filter((p) => p.status === 'fulfilled' || p.status === 'refunded');
+    return { id: o.id, name: o.customerName, email: o.customerEmail, askedAt: o.cancelAt, plan: paid.map((p) => p.planName).join(' + ') || o.planName, price: paid.map((p) => money(p.amount, p.currency)).join(' + '), installed: !!(o.installedAt || o.activatedAt) };
+  });
+
 const batchCompany = (batchId: string) => getBatch(batchId)?.createdBy || '';
 
 /** A payment whose order was finished later (with "Try again" on the order) counts as fulfilled. */
@@ -825,25 +982,25 @@ function settled(p: Purchase): Purchase {
   if (p.status === 'paid' && p.orderId && getOrder(p.orderId)?.status === 'complete') return updatePurchase(p.id, { status: 'fulfilled', error: '' }) || p;
   // Ordering takes seconds. A payment still "being ordered" after five minutes was interrupted (the site restarted).
   if (p.status === 'fulfilled' && !p.orderId && Date.now() - new Date(p.updatedAt).getTime() > 5 * 60_000) {
-    return updatePurchase(p.id, { status: 'paid', error: 'The order was interrupted. Look in the orders list for this customer before ordering again.' }) || p;
+    return updatePurchase(p.id, { status: 'paid', error: p.extendsOrder ? 'Adding the plan was interrupted. Try again: it will not be added twice.' : 'The order was interrupted. Look in the orders list for this customer before ordering again.' }) || p;
   }
   return p;
 }
 
 export function purchasesForAdmin(limit = 100) {
   return listPurchases(limit).map((raw) => {
-    const { ip: _ip, token: _token, ...p } = settled(raw);
+    const { ip: _ip, token: _token, packageKey: _key, ...p } = settled(raw);
     return { ...p, price: money(p.amount, p.currency), stripeUrl: stripeUrl(p) };
   });
 }
 
 /** What the buyer's status page shows. */
-export function purchaseForBuyer(token: string): { state: 'confirming' | 'preparing' | 'ready' | 'unpaid' | 'refunded'; installToken: string; planName: string; email: string; ask: string } | null {
+export function purchaseForBuyer(token: string): { state: 'confirming' | 'preparing' | 'ready' | 'unpaid' | 'refunded'; installToken: string; planName: string; email: string; ask: string; extended: string } | null {
   const raw = getPurchaseByToken(token);
   if (!raw) return null;
   const p = settled(raw);
   // `ask`: the Revolut order to look up while no delivery has come.
-  const base = { installToken: '', planName: p.planName, email: p.email, ask: p.status === 'pending' && p.provider === 'revolut' ? p.sessionId : '' };
+  const base = { extended: p.extendsOrder, installToken: '', planName: p.planName, email: p.email, ask: p.status === 'pending' && p.provider === 'revolut' ? p.sessionId : '' };
   if (p.status === 'fulfilled' && p.orderId && getOrder(p.orderId)?.status === 'complete') return { ...base, state: 'ready', installToken: ensureInstallToken(p.orderId) };
   if (p.status === 'fulfilled' || p.status === 'paid') return { ...base, state: 'preparing' };
   if (p.status === 'refunded') return { ...base, state: 'refunded' };

@@ -54,7 +54,7 @@ export default async function PublicLayout({ children }: { children: React.React
               <a href="/admin/login">{t('Company sign-in')}</a>
               <a className="rh-ltr" href={MAIN}>rhcsolutions.com</a>
               <a href={`${MAIN}/contact`}>{t('Contact')}</a>
-              <a href={`${MAIN}/privacy`}>{t('Privacy Policy')}</a>
+              <a href="/privacy">{t('Privacy Policy')}</a>
               <a href={`${MAIN}/terms`}>{t('Terms of Service')}</a>
             </nav>
           </div>

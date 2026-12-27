@@ -76,13 +76,15 @@ export function createRevolut(deps: RevolutDeps) {
   }
 
   return {
-    async createOrder(input: { reference: string; amount: number; currency: string; description: string; email: string; name: string; redirectUrl: string }): Promise<RevolutOrder> {
+    async createOrder(input: { reference: string; amount: number; currency: string; description: string; email: string; name: string; redirectUrl: string; item: { id: string; name: string; description: string; unit: number; quantity: number; url: string } }): Promise<RevolutOrder> {
       const o = shape(
         await call('POST', '/orders', {
           amount: input.amount,
           currency: input.currency.toUpperCase(),
           description: input.description,
           customer: { email: input.email, full_name: input.name },
+          // Revolut has no product list to keep in step: each order says which plan it is for.
+          line_items: [{ name: input.item.name.slice(0, 250), type: 'service', quantity: { value: input.item.quantity }, unit_price_amount: input.item.unit, total_amount: input.item.unit * input.item.quantity, external_id: input.item.id, ...(input.item.description ? { description: input.item.description.slice(0, 1024) } : {}), url: input.item.url }],
           capture_mode: 'automatic',
           expire_pending_after: 'P1D',
           merchant_order_data: { reference: input.reference },

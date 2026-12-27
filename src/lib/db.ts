@@ -52,7 +52,7 @@ export function inTransaction<T>(fn: () => T): T {
   }
 }
 
-const BACKUPS_KEPT = 14;
+export const BACKUPS_KEPT = 14;
 
 /**
  * A copy of the database once a day in data/backups/, keeping the last 14.

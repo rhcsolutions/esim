@@ -427,6 +427,28 @@ async function placePackage(order: FirstyOrder): Promise<FirstyOrder> {
   }
 }
 
+/**
+ * Put another plan on an eSIM that is already there. `key` and `reference` belong
+ * to this one purchase: repeating it with the same two never adds the plan twice.
+ */
+export async function addPlan(order: FirstyOrder, planReference: string, key: string, reference: string): Promise<void> {
+  // An earlier try may have gone through although no answer came. When that cannot be looked up, nothing is sent.
+  if ((await packagesOf(order)).some((p) => p.externalTransactionId === reference)) return;
+  await client().request('POST', `/profiles/${order.profileReference}/esims/${order.esimReference}/packages`, { idempotencyKey: key, body: { planReference, externalTransactionId: reference } });
+  usage.delete(order.id);
+}
+
+/** End an eSIM at Firsty, for good. Refused when a phone already has it, unless Firsty says it has ended. */
+export async function terminateEsim(order: FirstyOrder): Promise<void> {
+  const path = `/profiles/${order.profileReference}/esims/${order.esimReference}`;
+  const d = ((await client().request('GET', path)) as any)?.data || {};
+  if (String(d.lifecycleStatus).toLowerCase() !== 'terminated') {
+    if (order.installedAt || order.activatedAt || /install|enable|disable|delete/i.test(String(d.status || '')) || String(d.lifecycleStatus).toLowerCase() === 'active') throw new InputError('This eSIM has been installed on a phone, so it is not cancelled. Decline the request, or refund the payment by hand.');
+    await client().request('PATCH', `${path}/lifecycle`, { body: { operation: 'terminate' } });
+  }
+  updateOrder(order.id, { terminatedAt: order.terminatedAt || new Date().toISOString() });
+}
+
 /** Finish an order that stopped half way. Never orders anything twice. */
 export async function retryOrder(id: string): Promise<FirstyOrder> {
   const order = getOrder(id);

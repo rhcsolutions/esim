@@ -252,6 +252,26 @@ select option:disabled { color: var(--rh-tm); }
 .rh-faq p { margin: 0; padding: 0 20px 18px; color: var(--rh-ts); line-height: 1.6; }
 
 /* Customer account */
+.rh-steps { display: flex; flex-wrap: wrap; gap: 8px 26px; margin: 24px 0 0; padding: 0; list-style: none; counter-reset: step; color: var(--rh-tm); font-size: var(--rh-fs-sm); }
+.rh-steps li { display: flex; align-items: center; gap: 8px; counter-increment: step; }
+.rh-steps li::before { content: counter(step); display: grid; place-items: center; width: 24px; height: 24px; border: 1px solid var(--rh-border-ctl); border-radius: 50%; font-size: var(--rh-fs-xs); font-variant-numeric: tabular-nums; }
+.rh-steps li.done { color: var(--rh-ts); }
+.rh-steps li.done::before { content: '✓' / ''; border-color: var(--rh-mint); color: var(--rh-mint); }
+.rh-steps li[aria-current] { color: var(--rh-tp); font-weight: 600; }
+.rh-steps li[aria-current]::before { border-color: var(--rh-mint); background: var(--rh-mint); color: #04122a; }
+.rh-check { display: flex; gap: 12px; align-items: flex-start; margin: 0 0 18px; color: var(--rh-ts); font-size: var(--rh-fs-sm); line-height: 1.5; cursor: pointer; }
+.rh-check input { flex: none; width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--rh-mint); }
+.rh-buyer { margin: 0 0 18px; color: var(--rh-ts); overflow-wrap: anywhere; }
+.rh-buyer strong { color: var(--rh-tp); }
+.rh-join { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin: 26px 0 0; }
+.rh-join span { flex: 1 1 280px; max-width: 52ch; color: var(--rh-ts); font-size: var(--rh-fs-sm); }
+.rh-privacy h2 { margin: 34px 0 10px; font-size: var(--rh-fs-lg); font-weight: 600; }
+.rh-privacy :is(p, li) { color: var(--rh-ts); }
+.rh-privacy ul { margin: 0 0 14px; padding-inline-start: 22px; list-style: disc; display: grid; gap: 8px; }
+.rh-privacy strong { color: var(--rh-tp); }
+.rh-gap { margin: 14px 0 0 !important; }
+.rh-set .rh-buy { grid-template-columns: minmax(0, 1fr); }
+.rh-set .rh-code { font-size: 22px; letter-spacing: .25em; text-align: center; direction: ltr; }
 .rh-top-me { gap: 8px; white-space: nowrap; color: var(--rh-tp) !important; font-weight: 600; }
 .rh-top-me svg { font-size: 20px; color: var(--rh-mint); }
 .rh-login { max-width: 480px; }

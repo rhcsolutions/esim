@@ -110,13 +110,13 @@ export function createAdmin(email: string, name: string, role: Role, companyId =
 
 // ---- Passwords: scrypt with a salt per account
 
-function hashPassword(password: string): string {
+export function hashPassword(password: string): string {
   const salt = crypto.randomBytes(16);
   const hash = crypto.scryptSync(password, salt, 64, { N: 32768, r: 8, p: 1, maxmem: 128 * 1024 * 1024 });
   return `scrypt$32768$8$1$${salt.toString('base64')}$${hash.toString('base64')}`;
 }
 
-function passwordMatches(stored: string, password: string): boolean {
+export function passwordMatches(stored: string, password: string): boolean {
   const [kind, n, r, p, salt, hash] = String(stored || '').split('$');
   if (kind !== 'scrypt' || !salt || !hash) return false;
   const want = Buffer.from(hash, 'base64');

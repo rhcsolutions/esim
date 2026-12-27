@@ -24,7 +24,10 @@ A standalone Next.js app (App Router, React 19, TypeScript 7, Tailwind 4) that s
 | Database (node:sqlite), daily copy | `src/lib/db.ts` |
 | Settings | `src/lib/settings.ts`, `src/lib/settings-fields.ts` |
 | Accounts, roles, companies, invitations, sessions, throttling | `src/lib/auth.ts`, `src/lib/totp.ts` |
-| Customer accounts (emailed code, own cookie and tables) | `src/lib/customers.ts`, `src/app/(public)/account/*`, `src/app/api/account/*` |
+| Customer accounts (registration, emailed code, optional password, own cookie and tables) | `src/lib/customers.ts`, `src/lib/customer-input.ts`, `src/lib/account-emails.ts`, `src/app/(public)/account/*`, `src/app/api/account/*` |
+| Privacy: the page, how long things are kept, erasing | `src/app/(public)/privacy`, `src/lib/retention.ts`, `applyRetention()` and `eraseRecords()` in `src/lib/firsty/store.ts` |
+| Zoho CRM (client, and what is sent) | `src/lib/zoho.ts`, `src/lib/crm.ts` |
+| Plans as products in Stripe | `productsTick()` in `src/lib/firsty/payments.ts` |
 | The move from rhcsolutions.com | `src/lib/main-site.ts`, `src/app/api/setup/*`, `src/app/admin/enter` |
 | Firsty, orders, gift codes, payments, alerts, report | `src/lib/firsty/*` |
 | Currencies, exchange rates, business offer | `src/lib/fx.ts`, `src/lib/store-settings.ts` |
@@ -45,9 +48,15 @@ A standalone Next.js app (App Router, React 19, TypeScript 7, Tailwind 4) that s
 - **Every route is bundled with its own copy of each module.** Anything that must be one per process (the database handle, the Firsty client) is kept on `globalThis`. For the same reason, never test an error with `instanceof` when it may come from a shared object: use `isFirstyError()`. An unanswered Firsty order must stay "no answer yet" (`unknownOutcome`), never "refused", or "Try again" could order twice.
 - **Admin endpoints check the session themselves** with `adminOf(request)` / `adminEmail(request)`; `src/proxy.ts` only reads the language from the address and protects nothing. `adminOf` also refuses a changing request that comes from another site.
 - **Sign-in gives the same answer for every wrong detail**, and throttles: 5 wrong tries per account, 20 per address, 15 minutes. Passwords are scrypt hashes; a two-step code works once.
-- **Customers and admins never mix.** A customer (`customerOf(request)`, `currentCustomer()`) has no role and no admin rights. Their account shows everything ordered for its email address, so an address must be proven with an emailed code and can never be edited. A signed-in session is not enough reason to show another address's orders.
+- **Customers and admins never mix.** A customer (`customerOf(request)`, `currentCustomer()`) has no role and no admin rights. Their account shows everything ordered for its email address, so an address must be proven with an emailed code: when registering, and again before an account moves to another address (`changeCustomerEmail`). Never save an address any other way. A signed-in session is not enough reason to show another address's orders.
 - **The move is one-way.** Until the owner presses "Finish the move" on `/admin/account`, the app accepts an import and one-time entry links signed by rhcsolutions.com (its public key is read from that site; nothing is typed). Afterwards `openEnvelope()` refuses everything, for good. Webhook signing secrets are never moved: alerts and card payment are registered again from this app.
 - **Three roles** (`src/lib/auth.ts`): `super` (everything), `operator` (orders, requests, gift codes), `manager` (one company's page only). Endpoints use `superOf`, `adminOf`/`adminEmail` or `managerOf`; `accountOf` lets anyone signed in through and is only for a person's own account. A manager's company comes from the session, never from the request.
+- **Buying needs a finished registration** (`canBuy()`: name, country, terms) and takes the name and address from the account, never from the request. The store pages stay open to everyone.
+- **A code works for one purpose** (`signin`, `confirm:<id>`, `email:<id>`). Password, address and deletion need a sign-in or confirmation from the last 15 minutes (`isConfirmed`).
+- **Adding a plan is a purchase with `extends_order`**: it orders no eSIM, and Firsty's packages are read first so a repeat never adds it twice. Firsty cannot swap a plan, only add one.
+- **A customer can only ask to cancel.** The owner accepts, the eSIM is ended at Firsty first, then everything paid for it is refunded. Ending cannot be undone, and Firsty documents no credit for it.
+- **New personal data needs four places**: the privacy page, the data copy (`api/account/data`), `eraseRecords()` and `applyRetention()`. Change `TERMS_VERSION` when the wording changes.
+- **Zoho and Stripe products are compared, not queued**: each minute what should be there is compared with what was sent. Nothing is read back.
 - **The customer pays what the page showed.** The browser sends the price it displayed, the server works it out again, and a difference is answered 409. Prices are listed in one currency and converted with the ECB's rates; rates older than 10 days are not used.
 - **A Revolut delivery is only a hint**: the order is read from Revolut before anything is believed.
 - **Changing a Turnstile key turns the check on the admin sign-in off**, so a wrong key cannot lock the owner out.
