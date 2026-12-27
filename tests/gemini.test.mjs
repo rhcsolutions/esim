@@ -27,6 +27,8 @@ test('a refusal, a missing picture and a wrong key are said plainly, and asked o
   await assert.rejects(makeImage('K', 'm', 'x', '1K', answer(429, { error: { code: 'quota_exceeded' } })), (e) => !e.refused);
   await assert.rejects(makeImage('', 'm', 'x', '1K', answer(200, {})), /Add the Gemini API key/);
   assert.match(geminiProblem(429, { code: 'quota_exceeded' }), /limit/);
+  assert.match(geminiProblem(429, { message: 'Quota exceeded for free_tier_requests, limit: 0' }), /free plan.*Google says: Quota exceeded/);
+  assert.doesNotMatch(geminiProblem(429, { message: 'Quota exceeded for paid_tier_requests, limit: 0' }), /free plan/);
 });
 
 test('the description names the place and forbids flags and writing', () => {

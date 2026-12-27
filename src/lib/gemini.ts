@@ -15,11 +15,12 @@ const BLOCKED = /^(safety|recitation|language|prohibited_content|spii|blocklist|
 export function geminiProblem(status: number, error: any): string {
   const code = String(error?.code ?? '').toLowerCase();
   const kind = String(error?.status ?? '').toLowerCase();
-  const says = String(error?.message || '').slice(0, 200);
+  const says = String(error?.message || '').slice(0, 600);
   if (BLOCKED.test(code)) return 'Google’s filter refused this picture. Change the wishes, or try once more.';
   if (status === 401 || code === 'authentication' || /api key/i.test(says)) return 'Google did not accept the API key. Check it in Settings, Google Gemini.';
   if (status === 402 || code === 'payment_required') return 'Google wants billing switched on for this key: pictures have no free tier.';
-  if (status === 429) return /free.?tier|limit: 0\b/i.test(says) ? 'Google wants billing switched on for this key: its free allowance does not cover this.' : `The limit of your Google account is reached. Wait a little, or check billing and quota in Google AI Studio.${says ? ` Google says: ${says}` : ''}`;
+  // Google's own words go along: which limit it means decides what helps.
+  if (status === 429) return `${/free.?tier/i.test(says) ? 'Google counts this key as being on the free plan, which does not cover this.' : 'A limit of your Google account is reached. Check billing and quota in Google AI Studio.'}${says ? ` Google says: ${says}` : ''}`;
   if (status === 403 || kind === 'permission_denied') return `Google does not allow this for your key${says ? `: ${says}` : '.'}`;
   if (status === 404) return 'Google does not know this model any more. Choose another one in Settings, Google Gemini.';
   return `Google answered ${status}${says ? `: ${says}` : '.'}`;
