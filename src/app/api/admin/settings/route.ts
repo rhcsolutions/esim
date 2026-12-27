@@ -24,6 +24,7 @@ function view() {
       section: g.section,
       title: g.title,
       test: g.test || '',
+      steps: g.steps,
       about: g.about,
       fields: g.fields.map((f) => {
         const value = getSecret(f.key);

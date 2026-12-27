@@ -1,11 +1,24 @@
 'use client';
 
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
-import { FaCheckCircle, FaSpinner } from 'react-icons/fa';
+import { FaCheckCircle, FaExternalLinkAlt, FaSpinner } from 'react-icons/fa';
 
 interface Field { key: string; label: string; hint: string; secret: boolean; choices: { value: string; label: string }[] | null; filled: boolean; value: string }
-interface Group { id: string; section: string; title: string; about: string; test: string; fields: Field[] }
+interface Group { id: string; section: string; title: string; about: string; test: string; steps: string[]; fields: Field[] }
 type Note = { ok: boolean; text: string };
+
+/** Text with links written [text](address). They come from settings-fields.ts, never from a visitor. */
+const linked = (text: string) =>
+  text.split(/(\[[^\]]+\]\([^)]+\))/).map((part, i) => {
+    const m = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(part);
+    if (!m) return part;
+    const out = m[2].startsWith('https://');
+    return (
+      <a key={i} className="text-text-primary underline underline-offset-2" href={m[2]} target="_blank" rel="noreferrer">
+        {m[1]}{out && <FaExternalLinkAlt className="ms-1 inline text-[0.7em]" aria-label="(opens in a new tab)" />}
+      </a>
+    );
+  });
 
 // Every setting of the app, in one screen with one Save. A secret is never
 // shown: the field says whether one is stored, and typing replaces it.
@@ -107,7 +120,7 @@ export default function SettingsPage() {
       {!groups && <p className="flex items-center gap-2 text-sm text-text-secondary"><FaSpinner className="animate-spin" aria-hidden /> Reading the settings…</p>}
 
       {(groups || []).map((g, i) => {
-        const need = g.fields.filter((f) => !f.choices && !/optional/i.test(f.label));
+        const need = g.fields.filter((f) => g.id !== 'store' && !f.choices && !/optional/i.test(f.label));
         const done = need.every((f) => f.filled);
         const tried = tests[g.id];
         const dirty = g.fields.some((f) => changed.includes(f.key));
@@ -122,6 +135,12 @@ export default function SettingsPage() {
             </div>
             <p className="mt-1 text-sm text-text-secondary">{g.about}</p>
           </div>
+          <details className="rounded border border-dark-border px-3 text-sm" open={!done || undefined}>
+            <summary className="cursor-pointer py-3 font-medium text-text-primary">How to set it up</summary>
+            <ol className="list-decimal space-y-2 pb-3 ps-5 text-text-secondary">
+              {g.steps.map((step) => <li key={step}>{linked(step)}</li>)}
+            </ol>
+          </details>
           <div className="grid gap-4 sm:grid-cols-2">
             {g.fields.map((f) => {
               const id = `set-${f.key}`;

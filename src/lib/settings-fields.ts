@@ -18,6 +18,8 @@ export interface SettingGroup {
   section: string;
   title: string;
   about: string;
+  /** How to set it up, one step per line. Links are written [text](https://…). */
+  steps: string[];
   /** The wording of the button that tries the saved settings. */
   test?: string;
   fields: SettingField[];
@@ -37,6 +39,13 @@ export const SETTING_GROUPS: SettingGroup[] = [
     title: 'Firsty',
     test: 'Test the connection',
     about: 'The account eSIMs are ordered from. Create the pair in the Firsty partner area under Integration, API credentials. Test and Live are separate accounts, each with its own pair.',
+    steps: [
+      'Sign in to the Firsty partner area: [Live](https://partner-area.firsty.app/) or [Test](https://partner-area.test.firsty.app/). They are separate accounts.',
+      'Open Integration, API credentials, and create a client ID and secret.',
+      'Below, choose the same account, paste both, and press Save. If the fields are locked, turn off alerts on the [eSIMs page](/admin#firsty-alerts) first.',
+      'Press “Test the connection”, then turn on alerts on the [eSIMs page](/admin#firsty-alerts). Firsty then reports each install and activation here.',
+      'On the Live account every eSIM is paid from your Firsty balance: keep credit on it, in the partner area.',
+    ],
     fields: [
       { key: 'FIRSTY_MODE', label: 'Account', choices: [{ value: 'test', label: 'Test' }, { value: 'live', label: 'Live (orders are real and paid)' }] },
       { key: 'FIRSTY_CLIENT_ID', label: 'Client ID', check: (v) => (/^[A-Za-z0-9_.-]{2,100}$/.test(v) ? '' : 'That does not look like a client ID.') },
@@ -49,6 +58,12 @@ export const SETTING_GROUPS: SettingGroup[] = [
     title: 'Store and business offer',
     test: 'Check the exchange rates',
     about: 'Visitors see prices in the currency of their country and can change it. Each price is worked out from the price in your list with the day’s European Central Bank rate. The prices themselves are on the eSIMs page.',
+    steps: [
+      'Prices: paste Firsty’s rate card and set the multiplier under [Payments and prices](/admin#firsty-payments), then press “Price all plans”.',
+      'Exchange rates come by themselves from the [European Central Bank](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html), several times a day. There is no account to make.',
+      'Business offer: set from how many eSIMs it counts and the discount. Companies whose managers order here get it by themselves. Add them under [Companies](/admin/account#companies).',
+      'See the result in the [store](/).',
+    ],
     fields: [
       { key: 'STORE_CURRENCY', label: 'Currency when a visitor’s country has none here', choices: CURRENCIES.map((c) => ({ value: c, label: c.toUpperCase() })) },
       { key: 'FX_MARGIN', label: 'Added to the exchange rate, in percent', hint: 'Covers rate changes and conversion costs. 2 when empty.', check: number(0, 20, 'a percentage') },
@@ -61,7 +76,14 @@ export const SETTING_GROUPS: SettingGroup[] = [
     section: SELL,
     title: 'Stripe',
     test: 'Test the key',
-    about: 'Cards, Apple Pay, Google Pay and the other ways to pay you switch on in Stripe. A restricted key needs “Checkout Sessions: Write”, “Webhook Endpoints: Write” and “Refunds: Write”. The signing secret is filled in when you turn on Stripe on the eSIMs page.',
+    about: 'Cards, Apple Pay, Google Pay and the other ways to pay you switch on in Stripe. A restricted key needs “Checkout Sessions: Write”, “Webhook Endpoints: Write” and “Charges and Refunds: Write”. The signing secret is filled in when you turn on Stripe on the eSIMs page.',
+    steps: [
+      'Open the API keys in Stripe: [Live](https://dashboard.stripe.com/apikeys) or [Test](https://dashboard.stripe.com/test/apikeys). Use the same mode as your Firsty account.',
+      'Create a restricted key with Write access to Checkout Sessions, Webhook Endpoints, and Charges and Refunds. Stripe explains it in [Restricted API keys](https://docs.stripe.com/keys/restricted-api-keys).',
+      'Paste the key below, press Save, then “Test the key”. The test only reads, so a missing Write right shows later, when it is first used.',
+      'Choose cards, Apple Pay, Google Pay and others under [Payment methods](https://dashboard.stripe.com/settings/payment_methods) in Stripe.',
+      'Press “Turn on Stripe” under [Payments and prices](/admin#firsty-payments). The webhook and its signing secret are set up for you.',
+    ],
     fields: [{ key: 'STRIPE_SECRET_KEY', label: 'Secret or restricted key', secret: true, check: (v) => (/^(sk|rk)_(test|live)_[A-Za-z0-9]{10,}$/.test(v) ? '' : 'A Stripe key starts with sk_test_, sk_live_, rk_test_ or rk_live_.') }],
   },
   {
@@ -70,6 +92,12 @@ export const SETTING_GROUPS: SettingGroup[] = [
     title: 'Revolut Pay',
     test: 'Test the key',
     about: 'Revolut Pay and cards through Revolut Business. The secret key is in Revolut Business under Merchant, API. A sandbox account has its own key. The signing secret is filled in when you turn on Revolut on the eSIMs page.',
+    steps: [
+      'You need a Revolut Business account with an approved Merchant account: [Revolut Business](https://business.revolut.com/). To try it without real money, use the [sandbox](https://sandbox-business.revolut.com/).',
+      'Open Settings, APIs, Merchant API, and generate or copy the secret key. Take the secret key, not the public one. Revolut’s guide: [Merchant API key](https://help.revolut.com/business/help/merchant-accounts/plug-ins-api/what-is-an-api-key-and-where-can-i-find-it/).',
+      'Below, choose Sandbox or Live to match the key, paste it, press Save, then “Test the key”.',
+      'Press “Turn on Revolut” under [Payments and prices](/admin#firsty-payments). It works only when Revolut and Firsty are both in test or both live. The webhook is set up for you.',
+    ],
     fields: [
       { key: 'REVOLUT_MODE', label: 'Account', choices: [{ value: 'test', label: 'Sandbox (no real money)' }, { value: 'live', label: 'Live (payments are real)' }] },
       { key: 'REVOLUT_SECRET_KEY', label: 'Secret key', secret: true, check: (v) => (/^sk_[A-Za-z0-9_-]{10,}$/.test(v) ? '' : 'A Revolut secret key starts with sk_.') },
@@ -81,6 +109,12 @@ export const SETTING_GROUPS: SettingGroup[] = [
     title: 'Email',
     test: 'Send me a test email',
     about: 'Install emails to customers, invitations and alerts to you are sent through Brevo.',
+    steps: [
+      'Open [API keys](https://app.brevo.com/settings/keys/api) in Brevo and generate a key. Brevo shows it once. More in [Create and manage your API keys](https://help.brevo.com/hc/en-us/articles/209467485-Create-and-manage-your-API-keys).',
+      'Add your sender address and confirm your domain under [Senders](https://app.brevo.com/senders/list), so emails do not land in spam.',
+      'If Brevo blocks unknown IP addresses, allow this server’s address there: [Authorized IPs](https://help.brevo.com/hc/en-us/articles/5740111683858-Authorize-and-block-IP-addresses-for-API-and-SMTP-security).',
+      'Fill in the fields below, press Save, then “Send me a test email”.',
+    ],
     fields: [
       { key: 'BREVO_API_KEY', label: 'Brevo API key', secret: true },
       { key: 'SENDER_EMAIL', label: 'Sender address', hint: 'Has to be a sender Brevo accepts for your domain.', check: email },
@@ -95,6 +129,13 @@ export const SETTING_GROUPS: SettingGroup[] = [
     title: 'Telegram alerts',
     test: 'Send a test message',
     about: 'The same alerts, in Telegram. Make a bot with @BotFather and save its token here. Then write any message to the bot, or add it to a group, and press “Find my chat”.',
+    steps: [
+      'Open [@BotFather](https://t.me/BotFather) in Telegram, send /newbot, and follow it. It answers with a token.',
+      'Paste the token below and press Save.',
+      'Write any message to your new bot. For a group, add the bot to it and send /start there.',
+      'Press “Find my chat”, choose the chat, press Save, then “Send a test message”.',
+      'More about bots: [Telegram’s guide](https://core.telegram.org/bots/features).',
+    ],
     fields: [
       { key: 'TELEGRAM_BOT_TOKEN', label: 'Bot token', secret: true, check: (v) => (/^\d{6,}:[A-Za-z0-9_-]{20,}$/.test(v) ? '' : 'That does not look like a bot token.') },
       { key: 'TELEGRAM_CHAT_ID', label: 'Chat ID', hint: 'Several chats: put a comma between them.', check: (v) => (v.split(',').every((c) => /^(-?\d+|@[A-Za-z0-9_]{3,})$/.test(c.trim())) ? '' : 'A chat ID is a number, or @name for a channel.') },
@@ -106,6 +147,12 @@ export const SETTING_GROUPS: SettingGroup[] = [
     title: 'Cloudflare Turnstile',
     test: 'Test the secret key',
     about: 'Keeps bots off the public forms and the admin sign-in. The widget’s hostname list in Cloudflare has to include this address, or the forms’ buttons never switch on.',
+    steps: [
+      'Open [Turnstile](https://dash.cloudflare.com/?to=/:account/turnstile) in Cloudflare and add a widget. Cloudflare’s guide: [Create a widget](https://developers.cloudflare.com/turnstile/get-started/widget-management/dashboard/).',
+      'Add this site’s hostname to the widget, without https://.',
+      'Paste the site key and the secret key below, press Save, then “Test the secret key”.',
+      'Open the [store](/#gift) and wait until the form’s button switches on. Then turn on the check for the admin sign-in below.',
+    ],
     fields: [
       { key: 'TURNSTILE_SITE_KEY', label: 'Site key' },
       { key: 'TURNSTILE_SECRET_KEY', label: 'Secret key', secret: true },
@@ -118,6 +165,11 @@ export const SETTING_GROUPS: SettingGroup[] = [
     title: 'GitHub',
     test: 'Test the connection',
     about: 'Shows which version runs here and what is new on GitHub, and alerts you when a check fails there. Read only. A public repository needs no token.',
+    steps: [
+      'Fill in the repository as owner/name, the way it stands in its address after github.com/.',
+      'A public repository needs no token. For a private one, create a [fine-grained token](https://github.com/settings/personal-access-tokens/new) for this repository only, with read access to Contents, Pull requests and Actions.',
+      'Press Save, then “Test the connection”. A failed check on GitHub then reaches you by email and Telegram.',
+    ],
     fields: [
       { key: 'GITHUB_REPO', label: 'Repository', hint: 'As owner/name.', check: (v) => (/^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/.test(v) && !v.includes('..') ? '' : 'Write it as owner/name.') },
       { key: 'GITHUB_TOKEN', label: 'Token (optional)', secret: true, hint: 'A fine-grained token with read access to Contents, Pull requests and Actions.', check: (v) => (/^(gh[a-z]_|github_pat_)[A-Za-z0-9_]{20,}$/.test(v) ? '' : 'A GitHub token starts with github_pat_ or ghp_.') },
