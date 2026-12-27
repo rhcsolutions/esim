@@ -9,7 +9,7 @@
 // so events for other products on the same account are ignored here.
 import { getSecret, setSecrets, deleteSecret } from '@/lib/settings';
 import type { Company } from '../auth';
-import { canBuy, type Customer } from '../customers';
+import { canBuy, termsDue, type Customer } from '../customers';
 import { database, inTransaction } from '../db';
 import { businessPrice, CURRENCIES } from '../fx';
 import { businessOffer, priceIn, storeCurrencies } from '../store-settings';
@@ -394,6 +394,7 @@ const PRICE_MOVED = 'The price has just been updated. Check it and try again.';
 /** A visitor chose a plan: open the payment page for it. Nothing is ordered here. */
 export async function startPurchase(raw: { offerId?: unknown; provider?: unknown; currency?: unknown; amount?: unknown; locale?: unknown; agreed?: unknown; extend?: unknown }, ip: string, me: Customer | null): Promise<BuyResult> {
   // Name and address come from the account: the address is proven, so the eSIM cannot go astray.
+  if (me && termsDue(me)) return { ok: false, status: 401, message: 'Please read and accept the new terms before your next purchase. The eSIMs you already have keep working.' };
   if (!me || !canBuy(me)) return { ok: false, status: 401, message: 'Create your account or sign in to buy an eSIM.' };
   if (raw.agreed !== true) return { ok: false, status: 400, message: 'Tick the box to go on.' };
   const { name, email } = me;

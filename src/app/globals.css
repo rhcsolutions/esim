@@ -289,6 +289,7 @@ select option:disabled { color: var(--rh-outline); }
 /* Customer account */
 .rh-card form > .rh-textbtn, form.rh-card > .rh-textbtn { margin-top: 8px; }
 .rh-acc { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 32px; align-items: start; }
+.rh-news { margin-bottom: 32px; border-inline-start: 4px solid var(--rh-pri); }
 .rh-acc h1 { margin-bottom: 24px; font-size: 28px; }
 .rh-acc-who { margin: 0 0 16px; padding: 0 16px; overflow-wrap: anywhere; }
 .rh-acc-who strong { display: block; font-weight: 500; }

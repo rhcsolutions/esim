@@ -5,7 +5,7 @@ import { BRAND } from '@/lib/brand';
 import BuySteps from '@/components/BuySteps';
 import { BuyForm, type Plan } from '@/components/StoreForm';
 import StoreQuestions from '@/components/StoreQuestions';
-import { canBuy, currentCustomer } from '@/lib/customers';
+import { canBuy, currentCustomer, termsDue } from '@/lib/customers';
 import { dataSize, placeNamer, placeOfSlug, placePath } from '@/lib/destinations';
 import { GLOBAL_DESTINATION } from '@/lib/firsty/countries';
 import { money } from '@/lib/firsty/money';
@@ -82,7 +82,7 @@ export default async function PlacePage({ params, searchParams }: Props) {
           </div>
           <p className="rh-lead">{description}</p>
           <BuySteps now={ready ? 3 : 1} t={t} />
-          <BuyForm key={place.code} plans={plans} plan={String((await searchParams).plan || '')} ways={ways} currency={currency} destination={place.kind === 'country' ? place.code : GLOBAL_DESTINATION} siteKey={getSecret('TURNSTILE_SITE_KEY')} me={ready ? { name: me.name, email: me.email } : undefined} signedIn={!!me} here={pathIn(placePath(code))} logos={payLogosFor([currency], ways)} payLabel={t('Ways to pay')}>
+          <BuyForm key={place.code} plans={plans} plan={String((await searchParams).plan || '')} ways={ways} currency={currency} destination={place.kind === 'country' ? place.code : GLOBAL_DESTINATION} siteKey={getSecret('TURNSTILE_SITE_KEY')} me={ready ? { name: me.name, email: me.email } : undefined} signedIn={!!me} newTerms={!!me && termsDue(me)} here={pathIn(placePath(code))} logos={payLogosFor([currency], ways)} payLabel={t('Ways to pay')}>
             <p>{t('Your phone must support eSIM and must not be locked to a network.')}</p>
             {covered.length > 1 && (
               <details><summary>{t('Countries covered')} ({covered.length})</summary><p>{covered.map(nameOf).sort((a, b) => a.localeCompare(b, locale)).join(', ')}</p></details>

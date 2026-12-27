@@ -88,7 +88,7 @@ function Trap({ value, set }: { value: string; set: (v: string) => void }) {
 }
 
 /** `me` is set once the visitor is registered in full; before that the plans lead to the registration. `extend`: the eSIM the plan is added to. */
-export function BuyForm({ plans, plan: wanted, ways, currency, destination, siteKey, me, signedIn, here, extend, logos, payLabel, children }: { plans: Plan[]; plan?: string; ways: string[]; currency: string; destination: string; siteKey: string; me?: { name: string; email: string }; signedIn: boolean; here: string; extend?: string; logos: PayMethod[]; payLabel: string; children?: React.ReactNode }) {
+export function BuyForm({ plans, plan: wanted, ways, currency, destination, siteKey, me, signedIn, newTerms, here, extend, logos, payLabel, children }: { plans: Plan[]; plan?: string; ways: string[]; currency: string; destination: string; siteKey: string; me?: { name: string; email: string }; signedIn: boolean; newTerms?: boolean; here: string; extend?: string; logos: PayMethod[]; payLabel: string; children?: React.ReactNode }) {
   const { t, token, busy, outcome, send, check, hint, answer } = useSend(siteKey);
   const [picked, setPicked] = useState(plans.find((p) => p.id === wanted)?.id || plans[Math.min(2, plans.length - 1)]?.id || '');
   const [way, setWay] = useState(ways[0] || '');
@@ -124,8 +124,8 @@ export function BuyForm({ plans, plan: wanted, ways, currency, destination, site
         <p className="rh-total"><span><bdi className="rh-ltr">{plan.size}</bdi> · {plan.valid}</span><b className="rh-ltr">{plan.price}</b></p>
         {outcome?.ok && !busy ? answer : !me ? (
           <>
-            <p>{t('To buy, you need an account with a confirmed email address. It takes a minute.')}</p>
-            <a className="rh-btn rh-btn-pri rh-submit" href={`/account/register?next=${encodeURIComponent(`${here}?plan=${plan.id}`)}`}>{signedIn ? t('Finish my registration') : t('Create my account')}</a>
+            <p>{newTerms ? t('Please read and accept the new terms before your next purchase. The eSIMs you already have keep working.') : t('To buy, you need an account with a confirmed email address. It takes a minute.')}</p>
+            <a className="rh-btn rh-btn-pri rh-submit" href={`/account/register?next=${encodeURIComponent(`${here}?plan=${plan.id}`)}`}>{newTerms ? t('Continue') : signedIn ? t('Finish my registration') : t('Create my account')}</a>
             {!signedIn && <p className="rh-note"><a href={`/account/login?next=${encodeURIComponent(`${here}?plan=${plan.id}`)}`}>{t('I already have an account')}</a></p>}
           </>
         ) : (

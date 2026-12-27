@@ -4,7 +4,7 @@ import { CancelEsim } from '@/components/AccountForms';
 import AccountFrame from '@/components/AccountFrame';
 import EsimUsage from '@/components/EsimUsage';
 import { BuyForm, type Plan } from '@/components/StoreForm';
-import { canBuy, currentCustomer } from '@/lib/customers';
+import { canBuy, currentCustomer, termsDue } from '@/lib/customers';
 import { dataSize, placeOfSlug, placePath } from '@/lib/destinations';
 import { cancellable, extendable, payLogosFor } from '@/lib/firsty/payments';
 import { ensureInstallToken, esimsOfEmail, getOffer } from '@/lib/firsty/store';
@@ -74,7 +74,7 @@ export default async function PlanPage({ params, searchParams }: Props) {
                   </div>
                   <button type="submit" className="rh-btn rh-btn-ghost">{t('Show plans')}</button>
                 </form>
-                {plans.length > 0 && <BuyForm key={to} plans={plans} ways={ways} currency={currency} destination={to} siteKey={getSecret('TURNSTILE_SITE_KEY')} me={canBuy(me) ? { name: me.name, email: me.email } : undefined} signedIn here={`/account/plan/${id}`} extend={id} logos={payLogosFor([currency], ways)} payLabel={t('Ways to pay')} />}
+                {plans.length > 0 && <BuyForm key={to} plans={plans} ways={ways} currency={currency} destination={to} siteKey={getSecret('TURNSTILE_SITE_KEY')} me={canBuy(me) ? { name: me.name, email: me.email } : undefined} signedIn newTerms={termsDue(me)} here={`/account/plan/${id}`} extend={id} logos={payLogosFor([currency], ways)} payLabel={t('Ways to pay')} />}
               </>
             ) : <p>{t('No plan can be added to this eSIM right now.')}</p>}
           </section>

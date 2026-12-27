@@ -25,7 +25,7 @@ export const CUSTOMER_COOKIE = '__Host-esim-customer';
 const SESSION_DAYS = 30;
 export const CODE_MINUTES = 10;
 const CODE_TRIES = 5;
-/** The wording of the terms and the privacy page a customer agreed to. Change it when either changes. */
+/** The wording of the terms and the privacy page a customer agreed to. Change it when either changes: everyone is then asked to accept again before they buy. */
 export const TERMS_VERSION = '2026-12-27-2';
 export const CONFIRM_MINUTES = 15;
 const HOUR = 3600_000;
@@ -40,11 +40,16 @@ export interface Customer {
   hasPassword: boolean;
   termsAt: string;
   termsVersion: string;
+  /** Earlier versions they accepted, with the time: what they bought then stays under those. */
+  termsBefore: string;
   createdAt: string;
 }
 
-/** Registered in full, so they may buy: name, country, and the terms accepted. */
-export const canBuy = (c: Customer) => !!(c.name && c.country && c.termsAt);
+/** Registered in full, but the terms have changed since they accepted them. */
+export const termsDue = (c: Customer) => !!(c.name && c.country && c.termsAt) && c.termsVersion !== TERMS_VERSION;
+
+/** Registered in full, so they may buy: name, country, and the terms of today accepted. */
+export const canBuy = (c: Customer) => !!(c.name && c.country && c.termsAt) && !termsDue(c);
 
 export interface Details { name: string; country: string }
 
@@ -80,14 +85,14 @@ function db(): Db {
     const have = new Set((d.prepare(`PRAGMA table_info(${table})`).all() as any[]).map((c) => c.name));
     for (const [name, ddl] of Object.entries(columns)) if (!have.has(name)) d.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${ddl}`);
   };
-  add('customers', { country: "TEXT NOT NULL DEFAULT ''", pass_hash: "TEXT NOT NULL DEFAULT ''", terms_at: "TEXT NOT NULL DEFAULT ''", terms_version: "TEXT NOT NULL DEFAULT ''" });
+  add('customers', { country: "TEXT NOT NULL DEFAULT ''", pass_hash: "TEXT NOT NULL DEFAULT ''", terms_at: "TEXT NOT NULL DEFAULT ''", terms_version: "TEXT NOT NULL DEFAULT ''", terms_before: "TEXT NOT NULL DEFAULT ''" });
   add('customer_sessions', { confirmed_at: 'INTEGER NOT NULL DEFAULT 0' });
   add('customer_codes', { purpose: "TEXT NOT NULL DEFAULT 'signin'", details: "TEXT NOT NULL DEFAULT ''" });
   return (ready = d);
 }
 
 const sha = (s: string) => crypto.createHash('sha256').update(s).digest('hex');
-const fromRow = (r: any): Customer => ({ id: r.id, email: r.email, name: r.name, country: r.country, hasPassword: !!r.pass_hash, termsAt: r.terms_at, termsVersion: r.terms_version, createdAt: r.created_at });
+const fromRow = (r: any): Customer => ({ id: r.id, email: r.email, name: r.name, country: r.country, hasPassword: !!r.pass_hash, termsAt: r.terms_at, termsVersion: r.terms_version, termsBefore: r.terms_before, createdAt: r.created_at });
 
 // ---- Codes
 
@@ -171,8 +176,14 @@ export function signOutCustomer(request: Request, customerId: string, others: bo
 
 /** Finish a registration: fills in what is still empty and records that the terms were accepted. */
 export function completeCustomer(c: Customer, d: Details): Customer {
-  db().prepare("UPDATE customers SET name = CASE WHEN name = '' THEN ? ELSE name END, country = CASE WHEN country = '' THEN ? ELSE country END, terms_at = ?, terms_version = ? WHERE id = ?").run(d.name, d.country, new Date().toISOString(), TERMS_VERSION, c.id);
+  db().prepare("UPDATE customers SET name = CASE WHEN name = '' THEN ? ELSE name END, country = CASE WHEN country = '' THEN ? ELSE country END WHERE id = ?").run(d.name, d.country, c.id);
+  acceptTerms(c.id);
   return fromRow(db().prepare('SELECT * FROM customers WHERE id = ?').get(c.id));
+}
+
+/** Record that today's terms were accepted; what was accepted before is kept beside it. Accepting twice changes nothing. */
+export function acceptTerms(id: string): void {
+  db().prepare("UPDATE customers SET terms_before = CASE WHEN terms_at = '' THEN terms_before ELSE trim(terms_before || ' ' || terms_version || ' (' || terms_at || ')') END, terms_at = ?, terms_version = ? WHERE id = ? AND terms_version <> ?").run(new Date().toISOString(), TERMS_VERSION, id, TERMS_VERSION);
 }
 
 export function updateCustomer(id: string, d: Details): void {
