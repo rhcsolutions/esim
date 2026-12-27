@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react';
 import CodeForm from '@/components/CodeForm';
 import CloudflareTurnstile, { type CloudflareTurnstileHandle } from '@/components/Turnstile';
+import { track } from '@/lib/track';
 import { useAccountCall } from '@/components/useAccountCall';
 
 export interface CountryName { code: string; name: string }
@@ -47,7 +48,7 @@ export default function RegisterForm({ siteKey, countries, country: guess, next,
   if (id) {
     return (
       <div className="rh-card">
-        <CodeForm email={v.email.trim()} action={t('Confirm my email')} busy={busy} problem={problem} onBack={() => { setId(''); setError(''); }} onCode={async (code) => { if (await call('POST', '/api/account/session', { id, code }, true)) window.location.assign(next); }} />
+        <CodeForm email={v.email.trim()} action={t('Confirm my email')} busy={busy} problem={problem} onBack={() => { setId(''); setError(''); }} onCode={async (code) => { if (await call('POST', '/api/account/session', { id, code }, true)) { track('sign_up'); window.location.assign(next); } }} />
       </div>
     );
   }
@@ -64,7 +65,7 @@ export default function RegisterForm({ siteKey, countries, country: guess, next,
       <CountryField id="reg-country" countries={countries} value={v.country} onChange={(country) => setV({ ...v, country })} />
       <label className="rh-check">
         <input id="reg-terms" type="checkbox" checked={terms} onChange={(e) => setTerms(e.target.checked)} />
-        <span>{t('I accept the terms of service.')} <a href="https://rhcsolutions.com/terms" target="_blank" rel="noreferrer">{t('Terms of Service')}</a></span>
+        <span>{t('I accept the terms of service.')} <a href="/terms" target="_blank">{t('Terms of Service')}</a></span>
       </label>
       {!me && (
         <div className="rh-turnstile">

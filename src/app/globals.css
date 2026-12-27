@@ -105,6 +105,12 @@ select option:disabled { color: var(--rh-outline); }
 .rh-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px 48px; align-items: start; }
 .rh-split > .rh-btn { justify-self: start; }
 
+.rh-foot nav button { min-height: 44px; padding: 0; border: 0; background: none; color: var(--rh-ts); font: 400 14px var(--rh-font); cursor: pointer; }
+.rh-foot nav button:hover { color: var(--rh-tp); text-decoration: underline; }
+.rh-consent { position: fixed; z-index: 50; inset-inline: 16px; bottom: 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; max-width: 880px; margin: 0 auto; padding: 16px 24px; border-radius: var(--rh-r); background: var(--rh-top); box-shadow: 0 4px 16px rgba(0, 0, 0, .5); font-size: 14px; }
+.rh-consent p { flex: 1 1 320px; margin: 0; }
+.rh-consent div { display: flex; gap: 8px; }
+
 /* Buttons: filled, outlined, text */
 .rh-btn { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 8px 24px; border: 1px solid transparent; border-radius: 24px; font: 500 15px/1.25 var(--rh-font); text-align: center; text-decoration: none; cursor: pointer; transition: background-color .15s, box-shadow .15s; }
 .rh-btn svg { flex: none; font-size: 20px; }
@@ -268,9 +274,10 @@ select option:disabled { color: var(--rh-outline); }
 .rh-faq [open] summary svg { transform: rotate(180deg); }
 .rh-faq p { max-width: 80ch; margin: 0; padding: 0 24px 16px; color: var(--rh-ts); }
 
-/* Ways to pay: cells of one size, so the rows line up. A name without a logo takes two. */
+/* Ways to pay: cells of one size, so the rows line up. A name without a logo takes two, a long one three. */
 .rh-pay { display: grid; grid-template-columns: repeat(auto-fill, 46px); gap: 8px; margin: 0; padding: 0; list-style: none; }
 .rh-pay li:has(span) { grid-column: span 2; }
+.rh-pay li.long { grid-column: span 3; }
 .rh-pay img { display: block; width: 46px; height: 29px; border-radius: 4px; }
 .rh-pay span { box-sizing: border-box; display: flex; align-items: center; justify-content: center; height: 29px; padding: 0 4px; overflow: hidden; border-radius: 4px; background: #fff; color: #0B1024; font-size: 11px; font-weight: 700; white-space: nowrap; }
 .rh-card .rh-pay { grid-template-columns: repeat(auto-fill, 38px); justify-content: space-between; margin-top: 24px; }
@@ -344,6 +351,7 @@ select option:disabled { color: var(--rh-outline); }
 .rh-text > * { max-width: 72ch; }
 .rh-text h2 { margin: 32px 0 8px; }
 .rh-text :is(p, li) { color: var(--rh-ts); }
+.rh-text p + :is(p, ul) { margin-top: 12px; }
 .rh-text ul { margin: 0 0 16px; padding-inline-start: 24px; list-style: disc; display: grid; gap: 8px; }
 .rh-text strong { color: var(--rh-tp); font-weight: 500; }
 

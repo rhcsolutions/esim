@@ -7,6 +7,7 @@ import CloudflareTurnstile, { type CloudflareTurnstileHandle } from '@/component
 import { useLocale } from '@/components/LocaleProvider';
 import PayLogos from '@/components/PayLogos';
 import type { PayMethod } from '@/lib/pay-methods';
+import { track } from '@/lib/track';
 import { isPaymentPage } from '@/lib/checkout-url';
 
 // The two store forms: buying a plan (or asking for it while online payment is
@@ -41,7 +42,7 @@ function useSend(siteKey: string) {
       const j = await res.json().catch(() => ({}));
       const ok = res.ok && !!j?.ok;
       setOutcome({ ok, text: typeof j?.message === 'string' && j.message ? t(j.message) : t('Something went wrong. Please try again, or contact us.') });
-      if (ok && isPaymentPage(j.checkoutUrl)) { leaving = true; window.location.assign(j.checkoutUrl); }
+      if (ok && isPaymentPage(j.checkoutUrl)) { leaving = true; track('begin_checkout', { currency: String(body.currency).toUpperCase(), value: Number(body.amount) / 100, items: [{ item_id: body.offerId }] }); window.location.assign(j.checkoutUrl); }
       if (res.status === 409 || res.status === 401) router.refresh(); // the price moved, or the session ended: show how it is now
     } catch {
       setOutcome({ ok: false, text: t('Something went wrong. Please try again, or contact us.') });

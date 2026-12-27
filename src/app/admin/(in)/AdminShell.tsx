@@ -3,11 +3,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import type { IconType } from 'react-icons';
-import { FaBars, FaBell, FaCog, FaCreditCard, FaEnvelope, FaGift, FaInbox, FaBuilding, FaCode, FaGlobe, FaKey, FaListUl, FaMobileAlt, FaPlus, FaSearch, FaStore, FaUserFriends, FaUserLock, FaTelegramPlane, FaUsers, FaWallet, FaShieldAlt, FaSignOutAlt, FaSimCard, FaTimes, FaUserShield } from 'react-icons/fa';
+import { FaBars, FaBell, FaCog, FaCreditCard, FaEnvelope, FaGift, FaInbox, FaBuilding, FaCode, FaGlobe, FaGoogle, FaKey, FaListUl, FaMobileAlt, FaPlus, FaSearch, FaStore, FaUserFriends, FaUserLock, FaTelegramPlane, FaUsers, FaWallet, FaShieldAlt, FaSignOutAlt, FaSimCard, FaTimes, FaUserShield } from 'react-icons/fa';
 
 type Item = { href: string; label: string; icon: IconType };
 
-const SETTINGS_ICONS: Record<string, IconType> = { firsty: FaSimCard, store: FaStore, search: FaSearch, zoho: FaUserFriends, privacy: FaUserLock, stripe: FaCreditCard, revolut: FaWallet, email: FaEnvelope, telegram: FaTelegramPlane, turnstile: FaShieldAlt, github: FaCode };
+const SETTINGS_ICONS: Record<string, IconType> = { firsty: FaSimCard, store: FaStore, search: FaSearch, zoho: FaUserFriends, privacy: FaUserLock, stripe: FaCreditCard, revolut: FaWallet, email: FaEnvelope, google: FaGoogle, telegram: FaTelegramPlane, turnstile: FaShieldAlt, github: FaCode };
 
 // Each part of a page is a link to its id on that page.
 type Role = 'super' | 'operator' | 'manager';

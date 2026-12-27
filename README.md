@@ -15,6 +15,7 @@ It took over the eSIM pages that used to live on rhcsolutions.com.
 | `/account/register` | How a customer buys: register (name, email, country), confirm the address with an emailed code, choose a plan, pay, get the QR code on screen and by email |
 | `/account` | Customer account: my eSIMs with the data left, orders, name, country, email address, password, devices, a copy of their data, deleting the account. Signing in is an emailed code, or a password for those who set one |
 | `/account/plan/<order>` | Add a plan to an eSIM the customer has, or ask to cancel one that is not installed |
+| `/terms` | The terms of service that customers accept when registering |
 | `/privacy` | The privacy policy. It names only the services that are switched on |
 | `/admin` | eSIMs: orders, gift codes, requests, alerts, payments (Stripe, Revolut, refunds), rate card and price list |
 | `/admin/settings` | Selling (Firsty, store, Stripe, Revolut), customers (Zoho CRM, privacy), messages (email, Telegram), protection and development (Turnstile, GitHub), each with a test button. Super admins only |

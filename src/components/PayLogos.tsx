@@ -6,7 +6,7 @@ export default function PayLogos({ methods, label, mono }: { methods: PayMethod[
   return (
     <ul className={mono ? 'rh-pay rh-pay-mono' : 'rh-pay'} aria-label={label}>
       {methods.map((m) => (
-        <li key={m.id} title={m.name}>
+        <li key={m.id} title={m.name} className={!m.logo && m.name.length > 12 ? 'long' : undefined}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {m.logo ? <img src={`/pay/${mono ? 'mono/' : ''}${m.id}.svg`} alt={m.name} width={46} height={29} loading="lazy" /> : <span>{m.name}</span>}
         </li>

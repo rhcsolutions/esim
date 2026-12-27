@@ -9,12 +9,12 @@ A standalone Next.js app (App Router, React 19, TypeScript 7, Tailwind 4) that s
 ## Hard rules
 
 - **Never order, charge or register anything against live Firsty or Stripe while testing.** With live settings every eSIM order is real and paid, and every checkout a real charge. Test on a private copy (`ESIM_DATA_DIR` pointing at a scratch folder) with made-up settings and a stand-in that answers Firsty, Stripe, Revolut, Brevo and Telegram. A Firsty test account holds 25 eSIMs in all: never order in a loop or a test suite.
-- **No `.env` files.** Every setting and secret is a row in the `settings` table of `data/esim.db`, read with `getSecret()` (`src/lib/settings.ts`) and edited on `/admin/settings` (`src/lib/settings-fields.ts` is the one list of editable fields). Secret fields are text inputs masked with `.adm-secret-mask`, never `type="password"` (browsers would autofill them), and are never sent back to the page.
+- **No `.env` files.** Every setting and secret is a row in the `settings` table of `data/esim.db`, read with `getSecret()` (`src/lib/settings.ts`) and edited on `/admin/settings` (`src/lib/settings-fields.ts` is the one list of editable fields). Secret fields are text inputs masked with `.adm-secret-mask`, never `type="password"` (browsers would autofill them), and are never sent back to the page whole: only their first and last 4 characters (`secretEnds()`), and nothing of one shorter than 16.
 - **Cost prices and the price multiplier stay in the database** (`rate_card` table, `PRICE_MULTIPLIER`), and so do the prices set from the market (`market_targets`), which go before the multiplier. This repository is public: never write them in code, tests, docs or a commit message.
 - **npm only**, one `package-lock.json`. The build-time packages (TypeScript, Tailwind) are in `dependencies` on purpose: the server installs and builds by itself, whatever mode npm runs in.
 - **`app.js` stays a CommonJS loader and `ecosystem.config.js` is the server's**: pm2 runs `app.js`, which starts `server.mjs`. Don't add `"type": "module"` to package.json (it breaks the pm2 config file).
 - **Edits on the server are committed and pushed to the public repository by themselves** (`scripts/auto-sync.sh`, pm2 process `esim-sync`, every 15 minutes). Keep scratch files out of this folder.
-- **Search engines are the owner's switch** (`SEARCH_ENGINES` in Settings, off by default; `src/lib/seo.ts`). Only the store pages follow it: `/`, `/esim/<place>`, the same under `/<language>/`, `sitemap.xml` and `llms.txt`. Accounts, install links, payments, the admin and `/api` are always `noindex` (`next.config.mjs`). No analytics or other third-party scripts: the only outside host is Cloudflare Turnstile, and the CSP allows nothing else.
+- **Search engines are the owner's switch** (`SEARCH_ENGINES` in Settings, off by default; `src/lib/seo.ts`). Only the store pages follow it: `/`, `/esim/<place>`, the same under `/<language>/`, `sitemap.xml` and `llms.txt`. Accounts, install links, payments, the admin and `/api` are always `noindex` (`next.config.mjs`). The only outside hosts are Cloudflare Turnstile and, when the owner fills in an ID, Google Analytics and Tag Manager (`src/components/Analytics.tsx`): loaded only after the visitor agrees, and only on the pages `countable()` in `src/lib/track.ts` names. The CSP in `next.config.mjs` lets Google in on those pages alone. Never load it where the address is a secret (`/i`, `/paid`, `?code=`) or in accounts and the admin.
 
 ## Layout
 
@@ -25,6 +25,7 @@ A standalone Next.js app (App Router, React 19, TypeScript 7, Tailwind 4) that s
 | Settings | `src/lib/settings.ts`, `src/lib/settings-fields.ts` |
 | Accounts, roles, companies, invitations, sessions, throttling | `src/lib/auth.ts`, `src/lib/totp.ts` |
 | Customer accounts (registration, emailed code, optional password, own cookie and tables) | `src/lib/customers.ts`, `src/lib/customer-input.ts`, `src/lib/account-emails.ts`, `src/app/(public)/account/*`, `src/app/api/account/*` |
+| Terms of service (English only; describes what the store really does) | `src/app/(public)/terms` |
 | Privacy: the page, how long things are kept, erasing | `src/app/(public)/privacy`, `src/lib/retention.ts`, `applyRetention()` and `eraseRecords()` in `src/lib/firsty/store.ts` |
 | Zoho CRM (client, and what is sent) | `src/lib/zoho.ts`, `src/lib/crm.ts` |
 | Plans as products in Stripe | `productsTick()` in `src/lib/firsty/payments.ts` |

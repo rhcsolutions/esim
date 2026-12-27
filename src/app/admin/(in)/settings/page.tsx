@@ -4,7 +4,7 @@ import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { readZohoFile } from '@/lib/zoho';
 import { FaCheckCircle, FaExternalLinkAlt, FaSpinner } from 'react-icons/fa';
 
-interface Field { key: string; label: string; hint: string; secret: boolean; choices: { value: string; label: string }[] | null; filled: boolean; value: string }
+interface Field { key: string; label: string; hint: string; secret: boolean; choices: { value: string; label: string }[] | null; filled: boolean; value: string; ends: string }
 interface Group { id: string; section: string; title: string; about: string; test: string; connected: boolean | null; steps: string[]; fields: Field[] }
 type Note = { ok: boolean; text: string };
 
@@ -22,7 +22,7 @@ const linked = (text: string) =>
   });
 
 // Every setting of the app, in one screen with one Save. A secret is never
-// shown: the field says whether one is stored, and typing replaces it.
+// shown whole: the field gives its first and last 4 characters, and typing replaces it.
 export default function SettingsPage() {
   const [groups, setGroups] = useState<Group[] | null>(null);
   const [draft, setDraft] = useState<Record<string, string>>({});
@@ -129,7 +129,7 @@ export default function SettingsPage() {
     <div className="space-y-6 pb-24">
       <div>
         <h1 className="heading-xl">Settings</h1>
-        <p className="text-sm text-text-secondary">The accounts this app works with. Everything is kept in the app’s own database on the server; secrets are never shown again after saving.</p>
+        <p className="text-sm text-text-secondary">The accounts this app works with. Everything is kept in the app’s own database on the server; after saving, only the first and last 4 characters of a key are shown.</p>
       </div>
 
       {!groups && <p className="flex items-center gap-2 text-sm text-text-secondary"><FaSpinner className="animate-spin" aria-hidden /> Reading the settings…</p>}
@@ -152,7 +152,7 @@ export default function SettingsPage() {
           </div>
           <details className="rounded border border-dark-border px-3 text-sm" open={!done || undefined}>
             <summary className="cursor-pointer py-3 font-medium text-text-primary">How to set it up</summary>
-            <ol className="list-decimal space-y-2 pb-3 ps-5 text-text-secondary">
+            <ol className="list-decimal break-words space-y-2 pb-3 ps-5 text-text-secondary">
               {g.steps.map((step) => <li key={step}>{linked(step)}</li>)}
             </ol>
           </details>
@@ -165,7 +165,7 @@ export default function SettingsPage() {
                 <div key={f.key}>
                   <label className="mb-1 flex items-center justify-between gap-2 text-sm" htmlFor={id}>
                     <span>{f.label}</span>
-                    {f.secret && f.filled && <span className="flex items-center gap-1 text-xs text-emerald-300"><FaCheckCircle aria-hidden /> Stored</span>}
+                    {f.secret && f.filled && <span className="flex items-center gap-1 text-xs text-emerald-300"><FaCheckCircle aria-hidden /> Stored{f.ends && <code className="rh-ltr">{f.ends}</code>}</span>}
                   </label>
                   {f.choices ? (
                     <select id={id} className="input" value={value || f.choices[0].value} onChange={(e) => set(f.key, e.target.value)}>

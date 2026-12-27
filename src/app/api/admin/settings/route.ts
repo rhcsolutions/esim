@@ -3,14 +3,15 @@ import { superOf } from '@/lib/auth';
 import { alertsStatus } from '@/lib/firsty/alerts';
 import { paymentsStatus, revolutStatus } from '@/lib/firsty/payments';
 import { signInCheckOn } from '@/lib/turnstile';
+import { secretEnds } from '@/lib/secret-ends';
 import { deleteSecret, getSecret, setSecrets } from '@/lib/settings';
 import { SETTING_FIELDS, SETTING_GROUPS } from '@/lib/settings-fields';
 
 /**
  * The app's settings, for /admin/settings.
- *   GET   every field: its value, or for a secret only whether it is filled in
+ *   GET   every field: its value, or for a secret whether it is filled in and its first and last 4 characters
  *   POST  { values: { KEY: 'value' } }  save the fields given ('' clears one)
- * A secret is never sent back. The Firsty account and the Stripe and Revolut keys
+ * A whole secret is never sent back. The Firsty account and the Stripe and Revolut keys
  * cannot be changed while alerts or payments are registered with them.
  */
 export const dynamic = 'force-dynamic';
@@ -30,7 +31,7 @@ function view() {
       connected: g.id === 'zoho' ? getSecret('ZOHO_REFRESH_TOKEN') !== '' : null,
       fields: g.fields.map((f) => {
         const value = getSecret(f.key);
-        return { key: f.key, label: f.label, hint: f.hint || '', secret: !!f.secret, choices: f.choices || null, filled: value !== '', value: f.secret ? '' : value };
+        return { key: f.key, label: f.label, hint: f.hint || '', secret: !!f.secret, choices: f.choices || null, filled: value !== '', value: f.secret ? '' : value, ends: f.secret ? secretEnds(value) : '' };
       }),
     })),
   };

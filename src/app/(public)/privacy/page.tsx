@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { crmOn } from '@/lib/crm';
 import { TERMS_VERSION } from '@/lib/customers';
 import { BACKUPS_KEPT } from '@/lib/db';
+import { googleIds } from '@/lib/google';
 import { ownerChannels } from '@/lib/firsty/notify';
 import { payWays } from '@/lib/firsty/payments';
 import { KEEP_IP_DAYS, KEEP_REQUEST_DAYS, KEEP_UNPAID_DAYS } from '@/lib/firsty/store';
@@ -19,13 +20,14 @@ export const metadata: Metadata = { title: 'Privacy policy of the eSIM store | e
 
 export default function PrivacyPage() {
   const who = legal();
+  const google = googleIds();
   const ways = payWays();
   const contact = who.email ? <a href={`mailto:${who.email}`}>{who.email}</a> : <a href="/contacts">our contact page</a>;
   return (
     <section className="rh-page" lang="en" dir="ltr">
       <div className="rh-wrap rh-text">
         <h1>Privacy policy</h1>
-        <p className="rh-lead">What this eSIM store keeps about you, why, for how long, and how to see or delete it. Version of {TERMS_VERSION}.</p>
+        <p className="rh-lead">What this eSIM store keeps about you, why, for how long, and how to see or delete it. Version {TERMS_VERSION}.</p>
 
         <h2>Who is responsible</h2>
         <p>{who.name}{who.address && `, ${who.address}`}. Write to us about your data through {contact}.</p>
@@ -47,6 +49,7 @@ export default function PrivacyPage() {
           <li><strong>Brevo</strong> sends our emails, so it handles your name, your email address and the emails.</li>
           <li><strong>Cloudflare</strong> protects the site and checks that forms are filled in by people. It handles your IP address and technical details of your browser.</li>
           {ownerChannels().telegram && <li><strong>Telegram</strong> carries messages to our own staff about new orders and messages from the contact form, with the customer’s name, email address, eSIMs and message.</li>}
+          {google && <li><strong>Google</strong> counts visits to the store pages with {[google.analytics && 'Google Analytics', google.tagManager && 'Google Tag Manager'].filter(Boolean).join(' and ')}, only if you agree. It then gets your IP address, technical details of your browser and which store pages you open. It gets nothing from your account, payment or install pages.</li>}
           {crmOn() && <li><strong>Zoho</strong> hosts our customer records: your name, email address, country and purchases.</li>}
           <li><strong>Your employer,</strong> when it bought the eSIM for you: it sees your name, the email address it gave us, and whether the eSIM is installed.</li>
         </ul>
@@ -65,7 +68,8 @@ export default function PrivacyPage() {
         <p>You can see, correct, download and delete your data yourself under <a href="/account/settings">Account information</a>. Deleting your account erases everything except the payment records we have to keep. You can also ask us to do any of this, to limit how we use your data, or object to it. If you think we handle your data wrongly, you can complain to the data protection authority of your country.</p>
 
         <h2>Cookies</h2>
-        <p>Only the ones the store cannot work without, so we do not ask for consent: one keeps you signed in (30 days), and two remember the language and currency you chose (one year). Cloudflare’s form check may set its own for security. There are no advertising or statistics cookies.</p>
+        <p>These the store cannot work without, so we do not ask for consent for them: one keeps you signed in (30 days), and two remember the language and currency you chose (one year). Cloudflare’s form check may set its own for security. {google ? 'There are no advertising cookies.' : 'There are no advertising or statistics cookies.'}</p>
+        {google && <p>If you agree to it, Google Analytics sets cookies to tell visits apart (up to two years, consent). Your answer is kept for six months. You can change it at any time under “Cookie settings” at the bottom of each page.</p>}
       </div>
     </section>
   );

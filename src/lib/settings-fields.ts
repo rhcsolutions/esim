@@ -1,5 +1,5 @@
 // The settings the owner edits on /admin/settings: one list for the page and
-// for the endpoint that saves them. Secrets are never sent back to the page.
+// for the endpoint that saves them. Secrets are never sent back to the page whole.
 import { CURRENCIES } from './fx';
 import { ZOHO_REGIONS } from './zoho';
 
@@ -150,16 +150,16 @@ export const SETTING_GROUPS: SettingGroup[] = [
     id: 'privacy',
     section: CUSTOMERS,
     title: 'Privacy (GDPR)',
-    about: 'Who is responsible for the customers’ data, as the law wants it named on the [privacy page](/privacy). Customers download and delete their data themselves in their account. IP addresses, unpaid checkouts and old requests are removed by themselves.',
+    about: 'Who is responsible for the customers’ data, as the law wants it named on the [privacy page](/privacy) and the [terms of service](/terms). Customers download and delete their data themselves in their account. IP addresses, unpaid checkouts and old requests are removed by themselves.',
     steps: [
       'Fill in the company’s full legal name, its postal address, and an address people can write to about their data.',
       'Set for how many years your country wants payment records kept. After that, names and addresses are removed from them.',
-      'Let a lawyer read the [privacy page](/privacy) before you rely on it. It describes what this app does, not everything your company does.',
+      'Let a lawyer read the [terms of service](/terms) and the [privacy page](/privacy) before you rely on them. They describe what this app does, not everything your company does.',
     ],
     fields: [
       { key: 'LEGAL_NAME', label: 'Legal name of the company' },
       { key: 'LEGAL_ADDRESS', label: 'Postal address' },
-      { key: 'PRIVACY_EMAIL', label: 'Email address for questions about data', hint: 'Shown on the privacy page.', check: email },
+      { key: 'PRIVACY_EMAIL', label: 'Email address for questions about data', hint: 'Shown on the privacy page and in the terms.', check: email },
       { key: 'RECORD_YEARS', label: 'Keep payment records for this many years', hint: '7 when empty.', check: (v) => (/^\d{1,2}$/.test(v) && Number(v) >= 1 && Number(v) <= 30 ? '' : 'Enter a whole number from 1 to 30.') },
     ],
   },
@@ -181,6 +181,23 @@ export const SETTING_GROUPS: SettingGroup[] = [
       { key: 'SENDER_NAME', label: 'Sender name' },
       { key: 'REPLY_TO_EMAIL', label: 'Replies go to (optional)', hint: 'Your own address when empty.', check: email },
       { key: 'OWNER_EMAIL', label: 'Alerts to you go to', hint: 'Every order, install, activation, payment and the daily report.', check: email },
+    ],
+  },
+  {
+    id: 'google',
+    section: SELL,
+    title: 'Google Analytics and Tag Manager',
+    about: 'Counts visits to the store. Fill in either one, or both. While both are empty, nothing from Google is loaded and visitors are not asked. Once filled in, visitors are asked first, and Google is loaded only for those who agree, as the EU rules demand.',
+    steps: [
+      'Analytics: open [Google Analytics](https://analytics.google.com/), Admin, Data streams, and add a Web stream for this site. Copy its measurement ID, which starts with G-.',
+      'Tag Manager, if you use it: open [Tag Manager](https://tagmanager.google.com/), make a Web container, and copy its ID, which starts with GTM-. If you add Analytics inside the container, leave the measurement ID here empty, or each visit counts twice.',
+      'Press Save, open the [store](/), press “Agree”, and look at Reports, Realtime in Analytics: your visit shows within a minute.',
+      'Counted: the store, sign-in and registration, plus new accounts (sign_up) and people who go on to pay (begin_checkout). Never loaded: install pages, payment pages, customers’ accounts and this admin.',
+      'Advertising tags in the container stay blocked: visitors agree to counting only.',
+    ],
+    fields: [
+      { key: 'GOOGLE_ANALYTICS_ID', label: 'Analytics measurement ID', hint: 'For example G-ABC1234567.', check: (v) => (/^G-[A-Z0-9]{6,14}$/.test(v) ? '' : 'A measurement ID starts with G- and is in capitals.') },
+      { key: 'GOOGLE_TAG_MANAGER_ID', label: 'Tag Manager container ID', hint: 'For example GTM-ABC1234.', check: (v) => (/^GTM-[A-Z0-9]{4,12}$/.test(v) ? '' : 'A container ID starts with GTM- and is in capitals.') },
     ],
   },
   {

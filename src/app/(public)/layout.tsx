@@ -1,23 +1,26 @@
 import { MdAccountCircle } from 'react-icons/md';
 import { BRAND } from '@/lib/brand';
+import Analytics, { CookieSettings } from '@/components/Analytics';
 import LocaleProvider from '@/components/LocaleProvider';
 import PayLogos from '@/components/PayLogos';
 import { QUESTIONS } from '@/components/StoreQuestions';
 import StorePrefs from '@/components/StorePrefs';
 import { currentCustomer } from '@/lib/customers';
+import { googleIds } from '@/lib/google';
 import { payLogosFor } from '@/lib/firsty/payments';
 import { getLocale, getPathIn, messagesFor } from '@/lib/i18n';
 import { getCurrency, storeCurrencies } from '@/lib/store-settings';
 
-// The frame of the customer pages. No analytics or marketing scripts run here,
-// so there is no cookie banner: the only third party is the form's bot check.
-const TERMS = 'https://rhcsolutions.com/terms';
+// The frame of the customer pages. Google Analytics and Tag Manager are asked
+// for first, and only when the owner set them up; no other third party but the
+// form's bot check.
 
 export default async function PublicLayout({ children }: { children: React.ReactNode }) {
   const locale = await getLocale();
   const messages = messagesFor(locale);
   const pathIn = await getPathIn();
   const me = await currentCustomer();
+  const google = googleIds();
   const t = (s: string) => messages[s] ?? s;
   // The long answers are drawn by the server only: no need to send them twice.
   const long = new Set(QUESTIONS.flat());
@@ -53,10 +56,12 @@ export default async function PublicLayout({ children }: { children: React.React
               <a href="/admin/login">{t('Company sign-in')}</a>
               <a href="/contacts">{t('Contact')}</a>
               <a href="/privacy">{t('Privacy Policy')}</a>
-              <a href={TERMS}>{t('Terms of Service')}</a>
+              <a href="/terms">{t('Terms of Service')}</a>
+              {google && <CookieSettings />}
             </nav>
           </div>
         </footer>
+        {google && <Analytics ids={google} />}
       </div>
     </LocaleProvider>
   );
