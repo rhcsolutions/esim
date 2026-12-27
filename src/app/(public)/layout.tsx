@@ -1,8 +1,10 @@
 import { FaUserCircle } from 'react-icons/fa';
 import LocaleProvider from '@/components/LocaleProvider';
+import PayLogos from '@/components/PayLogos';
 import { QUESTIONS } from '@/components/StoreQuestions';
 import StorePrefs from '@/components/StorePrefs';
 import { currentCustomer } from '@/lib/customers';
+import { payLogosFor } from '@/lib/firsty/payments';
 import { getLocale, getPathIn, messagesFor } from '@/lib/i18n';
 import { getCurrency, storeCurrencies } from '@/lib/store-settings';
 
@@ -46,6 +48,7 @@ export default async function PublicLayout({ children }: { children: React.React
         <main id="main">{children}</main>
         <footer className="rh-foot">
           <div className="rh-wrap">
+            <PayLogos mono methods={payLogosFor(storeCurrencies())} label={t('Ways to pay')} />
             <span>© {new Date().getFullYear()} RHC Solutions</span>
             <nav aria-label="RHC Solutions">
               <a href="/admin/login">{t('Company sign-in')}</a>

@@ -31,7 +31,7 @@ A standalone Next.js app (App Router, React 19, TypeScript 7, Tailwind 4) that s
 | Rate card and pricing the catalogue | `src/lib/firsty/rate-card*.ts`, `priceCatalogue()` in `payments.ts` |
 | Version and checks on GitHub | `src/lib/github.ts` |
 | Search engines and AI: titles, keywords, structured data, addresses per language | `src/lib/seo.ts`, `src/proxy.ts`, `src/app/{robots.txt,sitemap.xml,llms.txt}` |
-| Payment logos: follow the Payment methods page in Stripe, by currency | `src/lib/pay-methods.ts`, `public/pay` |
+| Payment logos: follow the Payment methods page in Stripe, by currency | `src/lib/pay-methods.ts`, `public/pay`; the footer's one-colour set `public/pay/mono` is made by `node scripts/pay-mono.mjs` |
 | Store and public pages | `src/app/(public)/*`, `src/components/Store*.tsx`, `src/components/EsimRegister.tsx` |
 | Admin screens | `src/app/admin/(in)/*` (signed-in only), `src/app/admin/login` |
 | Admin frame and left menu (links to each part by id) | `src/app/admin/(in)/AdminShell.tsx` |
