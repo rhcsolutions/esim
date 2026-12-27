@@ -89,7 +89,7 @@ export default function SettingsPage() {
       {!groups && <p className="flex items-center gap-2 text-sm text-text-secondary"><FaSpinner className="animate-spin" aria-hidden /> Reading the settings…</p>}
 
       {(groups || []).map((g) => (
-        <section key={g.id} id={g.id} className="card-dark scroll-mt-20 space-y-4">
+        <section key={g.id} id={g.id} className="card-dark space-y-4">
           <div>
             <h2 className="heading-md">{g.title}</h2>
             <p className="mt-1 text-sm text-text-secondary">{g.about}</p>
@@ -132,7 +132,7 @@ export default function SettingsPage() {
         </section>
       ))}
 
-      <div className="fixed inset-x-0 bottom-0 z-10 border-t border-dark-border bg-dark-card/95 backdrop-blur">
+      <div className="adm-savebar fixed inset-x-0 bottom-0 z-10 border-t border-dark-border bg-dark-card/95 backdrop-blur">
         <div className="mx-auto flex max-w-[1100px] flex-wrap items-center gap-3 px-4 py-3">
           <p className={`min-w-0 flex-1 text-sm ${note ? (note.ok ? 'text-emerald-300' : 'text-red-300') : 'text-text-secondary'}`} role="status" aria-live="polite">
             {note ? note.text : changed.length ? `${changed.length} unsaved ${changed.length === 1 ? 'change' : 'changes'}` : 'No unsaved changes'}

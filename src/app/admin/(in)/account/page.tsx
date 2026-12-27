@@ -86,7 +86,7 @@ export default function AccountPage() {
         <p className="text-sm text-text-secondary">Signed in as <span className="rh-ltr text-text-primary">{me.email}</span>. A session lasts 12 hours.</p>
       </div>
 
-      <section className="card-dark space-y-4">
+      <section className="card-dark space-y-4" id="password">
         <h2 className="heading-md">{me.hasPassword ? 'Change the password' : 'Set a password'}</h2>
         <form className="grid gap-4 sm:max-w-md" onSubmit={savePassword}>
           {/* Lets a password manager file the new password under the right account. */}
@@ -111,7 +111,7 @@ export default function AccountPage() {
         </form>
       </section>
 
-      <section className="card-dark space-y-4">
+      <section className="card-dark space-y-4" id="two-step">
         <div className="flex flex-wrap items-center gap-3">
           <h2 className="heading-md">Two-step sign-in</h2>
           {me.totpOn

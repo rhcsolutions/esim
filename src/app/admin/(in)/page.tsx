@@ -410,7 +410,7 @@ export default function FirstyPage() {
         {data && data.connected && <Payments variants={variants} staticPlans={data.plans} onOrdered={() => load()} />}
 
         {data && data.connected && (
-          <form onSubmit={submit} className="card-cyber p-5 space-y-4" noValidate>
+          <form id="firsty-order" onSubmit={submit} className="card-cyber p-5 space-y-4" noValidate>
             <h2 className="heading-md">Order an eSIM</h2>
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="block text-sm">
@@ -590,7 +590,7 @@ export default function FirstyPage() {
         )}
 
         {data && (
-          <div className="space-y-3">
+          <div className="space-y-3" id="firsty-orders">
             <h2 className="heading-md">Orders from this page</h2>
             {data.orders.length === 0 && <p className="text-sm text-text-secondary">No orders yet.</p>}
             {data.orders.map((o) => (

@@ -1,7 +1,9 @@
 import type { Metadata } from 'next';
+import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { currentAdmin } from '@/lib/auth';
-import AdminBar from './AdminBar';
+import { SETTING_GROUPS } from '@/lib/settings-fields';
+import AdminShell from './AdminShell';
 
 // Everything under /admin except the sign-in page: only for a signed-in admin.
 // The endpoints check the session themselves as well (src/lib/auth.ts).
@@ -12,9 +14,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const me = await currentAdmin();
   if (!me) redirect('/admin/login');
   const unfinished = !(me.totpOn && me.hasPassword);
+  const small = (await cookies()).get('adm_nav')?.value === 'small';
   return (
-    <div className="adm">
-      <AdminBar email={me.email} />
+    <AdminShell email={me.email} settings={SETTING_GROUPS.map(({ id, title }) => ({ id, title }))} startCollapsed={small}>
       <main className="adm-main" id="main">
         {unfinished && (
           <p className="mb-4 rounded border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-200">
@@ -24,6 +26,6 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         )}
         {children}
       </main>
-    </div>
+    </AdminShell>
   );
 }
