@@ -17,7 +17,7 @@ import { getLocale, getTranslator } from '@/lib/i18n';
  */
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = { title: 'My eSIMs | RHC Solutions', robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: 'My eSIMs | eSIM Heimman', robots: { index: false, follow: false } };
 
 /** Firsty is asked about this many; the install page of any other shows its data too. */
 const WITH_USAGE = 12;
@@ -37,7 +37,7 @@ export default async function MyEsimsPage() {
     const state = o.cancelState === 'done' ? 'Cancelled' : o.terminatedAt ? 'Ended' : o.cancelState === 'asked' ? 'Cancellation asked' : !ready ? 'Being prepared' : o.activatedAt ? 'In use' : o.installedAt ? 'Installed' : 'Ready to install';
     const size = dataSize(o.megabytes);
     return (
-      <li key={o.id} className={`rh-item${o.terminatedAt ? ' past' : ''}`}>
+      <li key={o.id} className={`rh-card rh-item${o.terminatedAt ? ' past' : ''}`}>
         <SoldHead
           code={o.destination}
           title={o.destination ? nameOf(o.destination) : o.planName || o.planReference}
@@ -61,14 +61,14 @@ export default async function MyEsimsPage() {
   return (
     <AccountFrame me={me} active="/account" title={t('My eSIMs')} t={t}>
       {!all.length && (
-        <div className="rh-item">
+        <div className="rh-card rh-item">
           <strong>{t('You have no eSIMs yet.')}</strong>
           <span>{t('Every eSIM ordered with your email address appears here.')}</span>
           <footer><a className="rh-btn rh-btn-pri" href="/">{t('Choose a destination')}</a></footer>
         </div>
       )}
-      {current.length > 0 && <ul className="rh-acc-list">{current.map(card)}</ul>}
-      {past.length > 0 && <><h2 className="rh-past">{t('Past eSIMs')}</h2><ul className="rh-acc-list">{past.map(card)}</ul></>}
+      {current.length > 0 && <ul className="rh-stack">{current.map(card)}</ul>}
+      {past.length > 0 && <><h2>{t('Past eSIMs')}</h2><ul className="rh-stack">{past.map(card)}</ul></>}
     </AccountFrame>
   );
 }

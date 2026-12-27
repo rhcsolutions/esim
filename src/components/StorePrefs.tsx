@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useTransition } from 'react';
-import { FaCoins, FaGlobe } from 'react-icons/fa';
+import { MdLanguage, MdPayments } from 'react-icons/md';
 import { LANGUAGES, remember } from '@/lib/languages';
 
 /** Language and currency, in the header of every customer page. The device decides until the visitor does. */
@@ -19,7 +19,7 @@ export default function StorePrefs({ locale, currency, currencies, labels }: { l
   return (
     <div className="rh-prefs" aria-busy={busy}>
       <label title={labels.language}>
-        <FaGlobe aria-hidden="true" />
+        <MdLanguage aria-hidden="true" />
         <span className="rh-sr">{labels.language}</span>
         <select value={locale} onChange={(e) => choose('NEXT_LOCALE', e.target.value)}>
           {Object.entries(LANGUAGES).map(([code, name]) => <option key={code} value={code} lang={code}>{name}</option>)}
@@ -27,7 +27,7 @@ export default function StorePrefs({ locale, currency, currencies, labels }: { l
       </label>
       {currencies.length > 1 && (
         <label title={labels.currency}>
-          <FaCoins aria-hidden="true" />
+          <MdPayments aria-hidden="true" />
           <span className="rh-sr">{labels.currency}</span>
           <select value={currency} onChange={(e) => choose('NEXT_CURRENCY', e.target.value)}>
             {currencies.map((c) => <option key={c} value={c}>{c.toUpperCase()}</option>)}

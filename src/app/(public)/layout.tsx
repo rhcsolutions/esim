@@ -1,4 +1,5 @@
-import { FaUserCircle } from 'react-icons/fa';
+import { MdAccountCircle } from 'react-icons/md';
+import { BRAND } from '@/lib/brand';
 import LocaleProvider from '@/components/LocaleProvider';
 import PayLogos from '@/components/PayLogos';
 import { QUESTIONS } from '@/components/StoreQuestions';
@@ -8,10 +9,9 @@ import { payLogosFor } from '@/lib/firsty/payments';
 import { getLocale, getPathIn, messagesFor } from '@/lib/i18n';
 import { getCurrency, storeCurrencies } from '@/lib/store-settings';
 
-// The frame of the customer pages: RHC Solutions look, with the way back to
-// the main site. No analytics or marketing scripts run here, so there is no
-// cookie banner: the only third party is the form's bot check.
-const MAIN = 'https://rhcsolutions.com';
+// The frame of the customer pages. No analytics or marketing scripts run here,
+// so there is no cookie banner: the only third party is the form's bot check.
+const TERMS = 'https://rhcsolutions.com/terms';
 
 export default async function PublicLayout({ children }: { children: React.ReactNode }) {
   const locale = await getLocale();
@@ -30,16 +30,15 @@ export default async function PublicLayout({ children }: { children: React.React
           <div className="rh-wrap">
             <a className="rh-brand" href={pathIn('/')}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/logo.png" alt="" width={30} height={30} />
-              <span>RHC Solutions</span>
-              <small>eSIM</small>
+              <img src="/logo.svg" alt="" width={32} height={32} />
+              <span>eSIM <b>Heimman</b></span>
             </a>
             <nav className="rh-top-nav" aria-label="eSIM">
               <a className="rh-top-link" href={pathIn('/#business')}>{t('For business')}</a>
               <a className="rh-top-link" href={pathIn('/#gift')}>{t('Gift code')}</a>
             </nav>
             <a className="rh-top-link rh-top-me" href={me ? '/account' : '/account/login'}>
-              <FaUserCircle aria-hidden="true" />
+              <MdAccountCircle aria-hidden="true" />
               <span>{me ? t('My eSIMs') : t('Sign in')}</span>
             </a>
             <StorePrefs locale={locale} currency={await getCurrency()} currencies={storeCurrencies()} labels={{ language: t('Language'), currency: t('Currency') }} />
@@ -49,13 +48,12 @@ export default async function PublicLayout({ children }: { children: React.React
         <footer className="rh-foot">
           <div className="rh-wrap">
             <PayLogos mono methods={payLogosFor(storeCurrencies())} label={t('Ways to pay')} />
-            <span>© {new Date().getFullYear()} RHC Solutions</span>
-            <nav aria-label="RHC Solutions">
+            <span>© {new Date().getFullYear()} {BRAND}</span>
+            <nav aria-label={BRAND}>
               <a href="/admin/login">{t('Company sign-in')}</a>
-              <a className="rh-ltr" href={MAIN}>rhcsolutions.com</a>
-              <a href={`${MAIN}/contact`}>{t('Contact')}</a>
+              <a href="/contacts">{t('Contact')}</a>
               <a href="/privacy">{t('Privacy Policy')}</a>
-              <a href={`${MAIN}/terms`}>{t('Terms of Service')}</a>
+              <a href={TERMS}>{t('Terms of Service')}</a>
             </nav>
           </div>
         </footer>

@@ -10,7 +10,7 @@ A standalone Next.js app (App Router, React 19, TypeScript 7, Tailwind 4) that s
 
 - **Never order, charge or register anything against live Firsty or Stripe while testing.** With live settings every eSIM order is real and paid, and every checkout a real charge. Test on a private copy (`ESIM_DATA_DIR` pointing at a scratch folder) with made-up settings and a stand-in that answers Firsty, Stripe, Revolut, Brevo and Telegram. A Firsty test account holds 25 eSIMs in all: never order in a loop or a test suite.
 - **No `.env` files.** Every setting and secret is a row in the `settings` table of `data/esim.db`, read with `getSecret()` (`src/lib/settings.ts`) and edited on `/admin/settings` (`src/lib/settings-fields.ts` is the one list of editable fields). Secret fields are text inputs masked with `.adm-secret-mask`, never `type="password"` (browsers would autofill them), and are never sent back to the page.
-- **Cost prices and the price multiplier stay in the database** (`rate_card` table, `PRICE_MULTIPLIER`). This repository is public: never write them in code, tests, docs or a commit message.
+- **Cost prices and the price multiplier stay in the database** (`rate_card` table, `PRICE_MULTIPLIER`), and so do the prices set from the market (`market_targets`), which go before the multiplier. This repository is public: never write them in code, tests, docs or a commit message.
 - **npm only**, one `package-lock.json`. The build-time packages (TypeScript, Tailwind) are in `dependencies` on purpose: the server installs and builds by itself, whatever mode npm runs in.
 - **`app.js` stays a CommonJS loader and `ecosystem.config.js` is the server's**: pm2 runs `app.js`, which starts `server.mjs`. Don't add `"type": "module"` to package.json (it breaks the pm2 config file).
 - **Edits on the server are committed and pushed to the public repository by themselves** (`scripts/auto-sync.sh`, pm2 process `esim-sync`, every 15 minutes). Keep scratch files out of this folder.
@@ -35,6 +35,9 @@ A standalone Next.js app (App Router, React 19, TypeScript 7, Tailwind 4) that s
 | Version and checks on GitHub | `src/lib/github.ts` |
 | Search engines and AI: titles, keywords, structured data, addresses per language | `src/lib/seo.ts`, `src/proxy.ts`, `src/app/{robots.txt,sitemap.xml,llms.txt}` |
 | Payment logos: follow the Payment methods page in Stripe, by currency | `src/lib/pay-methods.ts`, `public/pay`; the footer's one-colour set `public/pay/mono` is made by `node scripts/pay-mono.mjs` |
+| Name and logo of the store (eSIM Heimman) | `src/lib/brand.ts`, `public/logo.svg` and the PNGs drawn from it |
+| Prices of other stores, prices set from them, the comparison on the front page | `src/lib/firsty/market.ts`, `src/components/PriceCompare.tsx` |
+| Contact form: to the owner's Telegram with what we know about the customer, not stored | `src/app/(public)/contacts`, `contactOwner()` in `src/lib/firsty/register.ts` |
 | Store and public pages | `src/app/(public)/*`, `src/components/Store*.tsx`, `src/components/EsimRegister.tsx` |
 | Admin screens | `src/app/admin/(in)/*` (signed-in only), `src/app/admin/login` |
 | Admin frame and left menu (links to each part by id) | `src/app/admin/(in)/AdminShell.tsx` |
@@ -45,6 +48,8 @@ A standalone Next.js app (App Router, React 19, TypeScript 7, Tailwind 4) that s
 
 ## Things that bite
 
+- **Customer pages are Material Design 3** (`rh-*` in `globals.css`): the window's full width, an 8px grid, one left edge, `.rh-split` for a heading beside its form, `.rh-card`, `.rh-choice`, `.rh-field`. Reuse these before adding a class. Icons come from `react-icons/md`; fonts and icons are served from here.
+- **The comparison shows what was seen on other stores' pages**, with the day. Never put in a price that was not read from a page, and collect the rows anew when they get old.
 - **Every route is bundled with its own copy of each module.** Anything that must be one per process (the database handle, the Firsty client) is kept on `globalThis`. For the same reason, never test an error with `instanceof` when it may come from a shared object: use `isFirstyError()`. An unanswered Firsty order must stay "no answer yet" (`unknownOutcome`), never "refused", or "Try again" could order twice.
 - **Admin endpoints check the session themselves** with `adminOf(request)` / `adminEmail(request)`; `src/proxy.ts` only reads the language from the address and protects nothing. `adminOf` also refuses a changing request that comes from another site.
 - **Sign-in gives the same answer for every wrong detail**, and throttles: 5 wrong tries per account, 20 per address, 15 minutes. Passwords are scrypt hashes; a two-step code works once.

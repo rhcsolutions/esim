@@ -28,8 +28,8 @@ function installHtml(h: Handover, pageUrl: string): string {
 
     h2('Install on this phone'),
     p('Open this email on the phone that will use the eSIM, then tap the button for your phone.'),
-    button('Install on iPhone', h.iosLink),
-    button('Install on Android', h.androidLink, { ghost: true }),
+    button('Install on iPhone', h.iosLink, { icon: 'apple' }),
+    button('Install on Android', h.androidLink, { ghost: true, icon: 'google' }),
     small('iPhone needs iOS 17.4 or later for the button. On an older iPhone, use the QR code or the manual details below.'),
 
     h2('Or scan the QR code'),
@@ -43,12 +43,12 @@ function installHtml(h: Handover, pageUrl: string): string {
     h2('After installing'),
     p('1. Keep the eSIM switched off until you arrive, unless your plan already covers where you are.<br>2. On arrival, switch the eSIM on and allow <strong>data roaming</strong> for it.<br>3. Choose it as the line for mobile data.'),
     p(`All your eSIMs and the data left on them: ${link('open my account', `${siteUrl()}/account`)}. Sign in with this email address.`),
-    p(`Keep this email: it installs the eSIM, so do not forward it. Questions? Reply to this email or ${link('contact us', 'https://rhcsolutions.com/contact')}.`),
+    p(`Keep this email: it installs the eSIM, so do not forward it. Questions? Reply to this email or ${link('contact us', `${siteUrl()}/contacts`)}.`),
   ].join('');
 
   return shell(body, {
     preheader: `Your eSIM is ready to install: ${plan}`,
-    footer: 'You are receiving this email because an eSIM was ordered for this address at RHC Solutions.',
+    footer: 'You are receiving this email because an eSIM was ordered for this address.',
   });
 }
 
@@ -84,7 +84,7 @@ export async function sendInstallEmail(orderId: string, toOverride = ''): Promis
 
 const account = () => link('open my account', `${siteUrl()}/account`);
 const note = (order: FirstyOrder, subject: string, parts: string[]) =>
-  sendCustomerEmail({ to: order.customerEmail, name: order.customerName, subject, html: shell([h1(subject), ...parts.map((x) => p(x)), p(`Questions? Reply to this email or ${link('contact us', 'https://rhcsolutions.com/contact')}.`)].join(''), { preheader: subject, footer: 'You are receiving this email because of an eSIM ordered for this address at RHC Solutions.' }) });
+  sendCustomerEmail({ to: order.customerEmail, name: order.customerName, subject, html: shell([h1(subject), ...parts.map((x) => p(x)), p(`Questions? Reply to this email or ${link('contact us', `${siteUrl()}/contacts`)}.`)].join(''), { preheader: subject, footer: 'You are receiving this email because of an eSIM ordered for this address.' }) });
 
 /** A plan was added to an eSIM the customer already has. */
 export const sendPlanAddedEmail = (order: FirstyOrder, x: Purchase) =>

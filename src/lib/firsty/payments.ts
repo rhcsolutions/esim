@@ -19,6 +19,7 @@ import { COUNTRY_CODES, REGIONS } from './countries';
 import { placePath } from '@/lib/destinations';
 import { methodsOn, payLogos, type PayMethod } from '@/lib/pay-methods';
 import { createRevolut, RevolutError, verifyRevolutDelivery } from './revolut';
+import { marketTargets } from './market';
 import { listCosts, priceMultiplier } from './rate-card';
 import { createStripe, StripeError, stripeKeyMode, verifyStripeDelivery } from './stripe';
 import {
@@ -263,7 +264,7 @@ export const pricingJob = (): PricingJob | null => J.__esimPricing || null;
 
 /**
  * Put every bundled plan that has a cost on the rate card on sale, at cost
- * times the multiplier. Plans already on the list get the new price and stay on
+ * times the multiplier, or at the price set from the market (market.ts). Plans already on the list get the new price and stay on
  * or off sale as they were. Reads Firsty's catalogue country by country, so it
  * runs in the background; a second start while it runs does nothing.
  */
@@ -271,6 +272,7 @@ export async function priceCatalogue(by: string): Promise<void> {
   if (J.__esimPricing?.running) return;
   const card = listCosts();
   const times = priceMultiplier();
+  const market = marketTargets();
   const countries = [...new Set(card.map((c) => c.country))];
   const job: PricingJob = { running: true, done: 0, total: countries.length, added: 0, changed: 0, missing: [], error: '', finishedAt: '' };
   J.__esimPricing = job;
@@ -286,7 +288,7 @@ export async function priceCatalogue(by: string): Promise<void> {
         const cost = costs.get(p.megabytes);
         if (p.recurring || !cost || p.coverage.length !== 1 || p.coverage[0] !== country) continue;
         found++;
-        const amount = Math.round(cost * times);
+        const amount = market.get(`${country}|${p.megabytes}`) ?? Math.round(cost * times);
         const old = have.get(`${country}|${p.planReference}`);
         if (!old) {
           createOffer({ createdBy: by, mode, destination: country, esimVariant: REAL_VARIANT, planReference: p.planReference, planName: p.name, planSummary: [p.allowance, p.validity && `valid ${p.validity}`].filter(Boolean).join(', '), amount, currency: 'eur', megabytes: p.megabytes, days: p.days, coverage: p.coverage });

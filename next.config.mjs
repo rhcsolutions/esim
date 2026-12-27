@@ -27,6 +27,9 @@ const nextConfig = {
     const lang = '/:lang(bg|hr|cs|da|nl|et|fi|fr|de|el|hu|ga|it|lv|lt|mt|pl|pt|ro|sk|sl|es|sv|no|he|uk|ru|be)';
     return { beforeFiles: [{ source: lang, destination: '/' }, { source: `${lang}/esim/:place`, destination: '/esim/:place' }] };
   },
+  async redirects() {
+    return [{ source: '/contact', destination: '/contacts', permanent: true }];
+  },
   async headers() {
     return [
       {

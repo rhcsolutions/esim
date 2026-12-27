@@ -2,6 +2,7 @@ import { NextRequest, NextResponse, after } from 'next/server';
 import { adminEmail, superOf } from '@/lib/auth';
 import { describeError, InputError, publicOrder } from '@/lib/firsty';
 import { acceptCancel, cancelsForAdmin, declineCancel, disablePayments, disableRevolut, enablePayments, enableRevolut, fulfilPurchase, makeOffer, money, paymentsStatus, priceCatalogue, pricingJob, productsStatus, purchasesForAdmin, refundPurchase, revolutStatus, switchOffer, syncProductsNow, CURRENCIES } from '@/lib/firsty/payments';
+import { dropMarketTargets, marketSummary } from '@/lib/firsty/market';
 import { rateCardSummary, saveRateCard, setMultiplier } from '@/lib/firsty/rate-card';
 import { listOffers } from '@/lib/firsty/store';
 
@@ -12,6 +13,7 @@ import { listOffers } from '@/lib/firsty/store';
  *          { action: 'offer', destination, esimVariant, planReference, price, currency, confirmPaid }
  *          { action: 'offer-active', id, active }                 put a price on or off sale
  *          { action: 'fulfil', id }                               order the eSIM of a payment that has none yet
+ *          { action: 'market-off' }                                 forget the prices set from the market: the multiplier counts again
  *          { action: 'rate-card', text, multiplier }              keep what Firsty charges us, and the multiplier
  *          { action: 'price-all', confirmPaid }                   put every plan on the rate card on sale
  *          { action: 'refund', id }                               give the money back
@@ -33,6 +35,7 @@ const view = () => ({
   revolut: revolutStatus(),
   currencies: CURRENCIES,
   rateCard: rateCardSummary(),
+  market: marketSummary(),
   pricing: pricingJob(),
   offers: listOffers().map(({ coverage: _c, planReference: _p, createdBy: _b, ...o }) => ({ ...o, price: money(o.amount, o.currency) })),
   purchases: purchasesForAdmin(100),
@@ -69,6 +72,10 @@ export async function POST(request: NextRequest) {
       const r = body?.text ? saveRateCard(String(body.text)) : null;
       if (body?.multiplier !== undefined) setMultiplier(body.multiplier);
       return NextResponse.json({ ok: true, saved: r, ...view() }, { headers: NO_STORE });
+    }
+    if (body?.action === 'market-off') {
+      dropMarketTargets();
+      return NextResponse.json({ ok: true, ...view() }, { headers: NO_STORE });
     }
     if (body?.action === 'price-all') {
       if (body?.confirmPaid !== true) throw new InputError('Confirm that each sale orders a real eSIM, paid from the Firsty balance.');

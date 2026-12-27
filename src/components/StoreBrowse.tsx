@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { FaGlobeEurope, FaSearch } from 'react-icons/fa';
+import { MdPublic, MdSearch } from 'react-icons/md';
 import { useLocale } from '@/components/LocaleProvider';
 
 /** A destination card. Names and prices are written by the server, so both sides draw the same text. */
@@ -26,8 +26,9 @@ export default function StoreBrowse({ places }: { places: Place[] }) {
 
   return (
     <div className="rh-browse">
+      <div className="rh-find">
       <div className="rh-search">
-        <FaSearch aria-hidden="true" />
+        <MdSearch aria-hidden="true" />
         <label className="rh-sr" htmlFor="store-find">{t('Where are you travelling?')}</label>
         <input id="store-find" type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder={t('Where are you travelling?')} autoComplete="off" enterKeyHint="search" />
       </div>
@@ -36,6 +37,7 @@ export default function StoreBrowse({ places }: { places: Place[] }) {
           {kinds.map((k) => <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)}>{label[k]}</button>)}
         </div>
       )}
+      </div>
       <h2>{want ? `${t('Destinations')} (${found.length})` : short ? t('Popular destinations') : label[kind]}</h2>
       {shown.length > 0 ? (
         <ul className="rh-places">
@@ -45,13 +47,13 @@ export default function StoreBrowse({ places }: { places: Place[] }) {
                 {p.flag
                   // eslint-disable-next-line @next/next/no-img-element
                   ? <img src={`/flags/${p.code}.svg`} alt="" width={42} height={28} loading="lazy" />
-                  : <FaGlobeEurope aria-hidden="true" />}
+                  : <MdPublic aria-hidden="true" />}
                 <span><strong>{p.name}</strong><small>{p.from}</small></span>
               </a>
             </li>
           ))}
         </ul>
-      ) : <p className="rh-esim-fine" role="status">{t('No destination matches your search.')}</p>}
+      ) : <p className="rh-fine" role="status">{t('No destination matches your search.')}</p>}
       {short && <button type="button" className="rh-btn rh-btn-ghost" onClick={() => setAll(true)}>{t('Show all countries')} ({found.length})</button>}
     </div>
   );

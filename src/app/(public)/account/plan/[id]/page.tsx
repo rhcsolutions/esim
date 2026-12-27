@@ -21,7 +21,7 @@ import { storefront } from '@/lib/storefront';
  */
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = { title: 'Extend, change or cancel | RHC Solutions', robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: 'Extend, change or cancel | eSIM Heimman', robots: { index: false, follow: false } };
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ to?: string | string[]; added?: string }> };
 
@@ -47,8 +47,8 @@ export default async function PlanPage({ params, searchParams }: Props) {
 
   return (
     <AccountFrame me={me} active="/account" title={`eSIM ${title}`} t={t}>
-      <div className="rh-set">
-        <section>
+      <div className="rh-set rh-stack">
+        <section className="rh-card">
           {sp.added && <p role="status"><strong>{t('Your plan was added. There is nothing to install again.')}</strong></p>}
           <h2>{t('On this eSIM now')}</h2>
           {order.cancelState === 'done' ? <p>{t('This eSIM was cancelled.')}</p>
@@ -59,12 +59,12 @@ export default async function PlanPage({ params, searchParams }: Props) {
           {order.cancelState === 'declined' && <p>{t('We could not cancel this eSIM. It stays yours and keeps working.')}</p>}
         </section>
         {open && (
-          <section>
+          <section className="rh-card">
             <h2>{t('Extend or change the plan')}</h2>
             <p>{t('Choose more data for the same place, or a plan for another one. It is added to this eSIM: nothing to install again, and what is left of your current plan stays.')}</p>
             {choices.length > 0 ? (
               <>
-                <form className="rh-row" method="get">
+                <form className="rh-row rh-pick" method="get">
                   <div className="rh-field">
                     <label htmlFor="plan-to">{t('Destination')}</label>
                     <select id="plan-to" name="to" defaultValue={choices.some((p) => p.code === to) ? placePath(to).slice(6) : ''}>
@@ -80,9 +80,9 @@ export default async function PlanPage({ params, searchParams }: Props) {
           </section>
         )}
         {open && (
-          <section>
+          <section className="rh-card">
             <h2>{t('Cancel this eSIM')}</h2>
-            {mayCancel ? <CancelEsim id={id} /> : <p>{t('This eSIM cannot be cancelled here: it is installed or in use, or you did not pay for it in the store.')} <a href="https://rhcsolutions.com/contact">{t('Contact')}</a></p>}
+            {mayCancel ? <CancelEsim id={id} /> : <p>{t('This eSIM cannot be cancelled here: it is installed or in use, or you did not pay for it in the store.')} <a href={`/contacts?esim=${id}`}>{t('Contact')}</a></p>}
           </section>
         )}
       </div>

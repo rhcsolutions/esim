@@ -2,7 +2,7 @@
   "name": "esim",
   "version": "1.0.0",
   "private": true,
-  "description": "Travel eSIMs for RHC Solutions customers: public pages, admin, Firsty orders, card payment (esim.heimman.com).",
+  "description": "eSIM Heimman, travel eSIMs: public pages, admin, Firsty orders, card payment (esim.heimman.com).",
   "engines": {
     "node": ">=24"
   },

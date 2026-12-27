@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useRef, useState } from 'react';
-import { FaCheckCircle, FaExclamationTriangle } from 'react-icons/fa';
+import { MdCheckCircle, MdErrorOutline } from 'react-icons/md';
 import CloudflareTurnstile, { type CloudflareTurnstileHandle } from '@/components/Turnstile';
 import { useLocale } from '@/components/LocaleProvider';
 import { COUNTRY_CODES, GLOBAL_DESTINATION } from '@/lib/firsty/countries';
@@ -94,15 +94,15 @@ export default function EsimRegister({ initialCode = '', turnstileSiteKey }: { i
   const err = (f: Field) =>
     errors[f] ? (
       <p id={`es-${f}-err`} className="rh-field-err">
-        <FaExclamationTriangle aria-hidden="true" /> {errors[f]}
+        <MdErrorOutline aria-hidden="true" /> {errors[f]}
       </p>
     ) : null;
 
   if (status === 'done' && result) {
     return (
-      <div className="rh-form rh-esim-form" role="status" aria-live="polite">
+      <div className="rh-card" role="status" aria-live="polite">
         <div className="rh-form-msg ok">
-          <FaCheckCircle aria-hidden="true" />
+          <MdCheckCircle aria-hidden="true" />
           <span>{result.message}</span>
         </div>
         {result.installUrl && (
@@ -115,8 +115,8 @@ export default function EsimRegister({ initialCode = '', turnstileSiteKey }: { i
   }
 
   return (
-    <form className="rh-form rh-esim-form" onSubmit={submit} noValidate>
-      <fieldset className="rh-esim-kind">
+    <form className="rh-card" onSubmit={submit} noValidate>
+      <fieldset className="rh-choice">
         <legend>{t('How would you like to get your eSIM?')}</legend>
         <label className={kind === 'gift' ? 'on' : ''}>
           <input type="radio" name="kind" checked={kind === 'gift'} onChange={() => { setKind('gift'); setErrors({}); }} />
@@ -174,7 +174,7 @@ export default function EsimRegister({ initialCode = '', turnstileSiteKey }: { i
         <input id="es-website" type="text" tabIndex={-1} autoComplete="off" value={website} onChange={(e) => setWebsite(e.target.value)} />
       </div>
 
-      <div className="rh-field rh-turnstile">
+      <div className="rh-turnstile">
         <CloudflareTurnstile
           siteKey={turnstileSiteKey}
           ref={turnstileRef}
@@ -189,19 +189,19 @@ export default function EsimRegister({ initialCode = '', turnstileSiteKey }: { i
         {submitting ? (kind === 'gift' ? t('Preparing your eSIM…') : t('Sending…')) : kind === 'gift' ? t('Get my eSIM') : t('Send request')}
       </button>
       {waiting && (
-        <p id="es-verify-hint" className="rh-submit-hint">{verifyIssue || t('Complete the verification to continue')}</p>
+        <p id="es-verify-hint" className="rh-hint">{verifyIssue || t('Complete the verification to continue')}</p>
       )}
 
       <div role="alert">
         {status === 'error' && result && (
           <div className="rh-form-msg err">
-            <FaExclamationTriangle aria-hidden="true" />
+            <MdErrorOutline aria-hidden="true" />
             <span>{result.message}</span>
           </div>
         )}
       </div>
 
-      <p className="rh-form-note">
+      <p className="rh-note">
         {kind === 'gift' ? t('Your eSIM is emailed to you and shown on the next page.') : t('Nothing is charged. We email your eSIM once the request is approved.')}{' '}
         {t('By submitting this form, you agree to our')} <a href="/privacy">{t('privacy policy')}</a>.
       </p>

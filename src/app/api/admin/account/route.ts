@@ -1,3 +1,4 @@
+import { BRAND } from '@/lib/brand';
 import { NextResponse } from 'next/server';
 import QRCode from 'qrcode';
 import { accountOf, beginTotp, checkPassword, confirmTotp, endOtherSessions, getCompany, passwordProblem, sessionsOf, sessionTokenOf, setName, setPassword, useTotp } from '@/lib/auth';
@@ -69,7 +70,7 @@ export async function POST(request: Request) {
   if (action === 'totp-begin') {
     if (me.totpOn && !useTotp(me.id, String(body?.code || ''))) return no(403, 'Enter a current code from your authenticator app to replace it.');
     const secret = beginTotp(me.id);
-    const uri = totpUri(secret, me.email, 'RHC eSIM');
+    const uri = totpUri(secret, me.email, BRAND);
     return NextResponse.json({ ok: true, secret, qr: await QRCode.toDataURL(uri, { margin: 1, width: 220 }) }, { headers: NO_STORE });
   }
   if (action === 'totp-confirm') {

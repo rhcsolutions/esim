@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
+import { MdArrowBack } from 'react-icons/md';
+import { BRAND } from '@/lib/brand';
 import BuySteps from '@/components/BuySteps';
 import { BuyForm, type Plan } from '@/components/StoreForm';
 import StoreQuestions from '@/components/StoreQuestions';
@@ -65,26 +67,27 @@ export default async function PlacePage({ params, searchParams }: Props) {
         dangerouslySetInnerHTML={jsonLd({
           '@context': 'https://schema.org',
           '@graph': [
-            { '@type': 'Product', name: `eSIM ${place.name}`, description, url, image: `${publicUrl()}/logo.png`, brand: { '@type': 'Brand', name: 'RHC Solutions' }, offers: { '@type': 'AggregateOffer', priceCurrency: currency.toUpperCase(), lowPrice: Math.min(...amounts), highPrice: Math.max(...amounts), offerCount: mine.length, availability: 'https://schema.org/InStock', url } },
+            { '@type': 'Product', name: `eSIM ${place.name}`, description, url, image: `${publicUrl()}/logo.png`, brand: { '@type': 'Brand', name: BRAND }, offers: { '@type': 'AggregateOffer', priceCurrency: currency.toUpperCase(), lowPrice: Math.min(...amounts), highPrice: Math.max(...amounts), offerCount: mine.length, availability: 'https://schema.org/InStock', url } },
             { '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: t('All destinations'), item: addressIn((await getUrlLang()) || 'en', '/') }, { '@type': 'ListItem', position: 2, name: place.name, item: url }] },
           ],
         })}
       />
-      <section className="rh-phero rh-gridbg">
-        <div className="rh-wrap rh-place">
-          <p><a href={pathIn('/')}>{t('All destinations')}</a></p>
-          <h1>
+      <section className="rh-page">
+        <div className="rh-wrap">
+          <a className="rh-back" href={pathIn('/')}><MdArrowBack aria-hidden="true" />{t('All destinations')}</a>
+          <div className="rh-place-head">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            {place.flag && <img src={`/flags/${place.code}.svg`} alt="" width={60} height={40} />}
-            {title}
-          </h1>
-          <p className="lead">{description}</p>
+            {place.flag && <img src={`/flags/${place.code}.svg`} alt="" width={48} height={32} />}
+            <h1>{title}</h1>
+          </div>
+          <p className="rh-lead">{description}</p>
           <BuySteps now={ready ? 3 : 1} t={t} />
-          <BuyForm key={place.code} plans={plans} plan={String((await searchParams).plan || '')} ways={ways} currency={currency} destination={place.kind === 'country' ? place.code : GLOBAL_DESTINATION} siteKey={getSecret('TURNSTILE_SITE_KEY')} me={ready ? { name: me.name, email: me.email } : undefined} signedIn={!!me} here={pathIn(placePath(code))} logos={payLogosFor([currency], ways)} payLabel={t('Ways to pay')} />
-          {covered.length > 1 && (
-            <details className="rh-covered"><summary>{t('Countries covered')} ({covered.length})</summary><p>{covered.map(nameOf).sort((a, b) => a.localeCompare(b, locale)).join(', ')}</p></details>
-          )}
-          <p className="rh-esim-fine">{t('Your phone must support eSIM and must not be locked to a network.')}</p>
+          <BuyForm key={place.code} plans={plans} plan={String((await searchParams).plan || '')} ways={ways} currency={currency} destination={place.kind === 'country' ? place.code : GLOBAL_DESTINATION} siteKey={getSecret('TURNSTILE_SITE_KEY')} me={ready ? { name: me.name, email: me.email } : undefined} signedIn={!!me} here={pathIn(placePath(code))} logos={payLogosFor([currency], ways)} payLabel={t('Ways to pay')}>
+            <p>{t('Your phone must support eSIM and must not be locked to a network.')}</p>
+            {covered.length > 1 && (
+              <details><summary>{t('Countries covered')} ({covered.length})</summary><p>{covered.map(nameOf).sort((a, b) => a.localeCompare(b, locale)).join(', ')}</p></details>
+            )}
+          </BuyForm>
         </div>
       </section>
       <StoreQuestions t={t} />

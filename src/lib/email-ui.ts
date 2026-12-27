@@ -2,7 +2,8 @@
 // Apple Mail: table layout, bgcolor attributes, no div padding, no border-radius
 // dependence, light theme (a dark theme falls apart where backgrounds are
 // stripped). Every block returns a <tr> for the 600px content table in shell().
-const SITE = 'https://rhcsolutions.com';
+import { BRAND } from './brand';
+import { publicUrl } from './settings';
 
 export const E = {
   page: '#F2F4F8', card: '#FFFFFF', ink: '#0B1024', text: '#3A4459', muted: '#6B7488', line: '#E3E7EF',
@@ -17,20 +18,18 @@ const td = (inner: string, style = '', attrs = '') => `<tr><td ${attrs} style="p
 
 /** Whole email: page background, white 600px card, brand header, footer note. */
 export function shell(body: string, { preheader = '', footer = '', lang = 'en', rtl = false }: { preheader?: string; footer?: string; lang?: string; rtl?: boolean } = {}): string {
-  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>RHC Solutions</title></head>
+  const site = publicUrl();
+  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>${BRAND}</title></head>
 <body style="margin:0;padding:0;background:${E.page};" bgcolor="${E.page}">
 <span style="display:none!important;visibility:hidden;opacity:0;color:transparent;height:0;width:0;overflow:hidden;mso-hide:all;">${esc(preheader)}</span>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${E.page}" style="background:${E.page};"><tr><td align="center" style="padding:24px 12px;">
 <table role="presentation"${rtl ? ' dir="rtl"' : ''} width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="${E.card}" style="width:100%;max-width:600px;background:${E.card};border:1px solid ${E.line};border-radius:12px;">
-<tr><td style="padding:22px 32px 18px;border-bottom:1px solid ${E.line};"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
-<td valign="middle" style="font-family:${E.font};"><a href="${SITE}" style="text-decoration:none;"><img src="${SITE}/logo.png" width="30" height="30" alt="RHC Solutions" style="display:inline-block;vertical-align:middle;border:0;width:30px;height:30px;"><span style="display:inline-block;vertical-align:middle;padding-left:10px;font-size:17px;font-weight:700;color:${E.ink};">RHC Solutions</span></a></td>
-<td align="right" valign="middle" style="font-family:${E.font};font-size:13px;white-space:nowrap;"><a href="${SITE}/services" style="color:${E.text};text-decoration:none;">Services</a><span style="color:${E.line};">&nbsp;&nbsp;|&nbsp;&nbsp;</span><a href="${SITE}/contact" style="color:${E.text};text-decoration:none;">Contact</a></td>
-</tr></table></td></tr>
+<tr><td style="padding:22px 32px 18px;border-bottom:1px solid ${E.line};font-family:${E.font};"><a href="${site}" style="text-decoration:none;"><img src="${site}/esim-icon.png" width="32" height="32" alt="" style="display:inline-block;vertical-align:middle;border:0;width:32px;height:32px;"><span dir="ltr" style="display:inline-block;vertical-align:middle;padding:0 10px;font-size:18px;font-weight:700;color:${E.ink};">${BRAND}</span></a></td></tr>
 ${body}
-<tr><td style="border-top:1px solid ${E.line};font-size:0;line-height:0;">&nbsp;</td></tr>
-<tr><td style="padding:18px 32px 26px;font-family:${E.font};font-size:12px;line-height:18px;color:${E.muted};">${footer}</td></tr>
+<tr><td style="height:26px;font-size:0;line-height:0;">&nbsp;</td></tr>
+${footer ? `<tr><td style="border-top:1px solid ${E.line};padding:18px 32px 22px;font-family:${E.font};font-size:12px;line-height:18px;color:${E.muted};">${footer}</td></tr>` : ''}
 </table>
-<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;"><tr><td align="center" style="padding:14px 12px;font-family:${E.font};font-size:12px;color:${E.muted};">RHC Solutions · <a href="https://rhcsolutions.com" style="color:${E.muted};">rhcsolutions.com</a></td></tr></table>
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;"><tr><td align="center" style="padding:14px 12px;font-family:${E.font};font-size:12px;color:${E.muted};">${BRAND} · <a href="${site}" style="color:${E.muted};">${new URL(site).host}</a></td></tr></table>
 </td></tr></table></body></html>`;
 }
 
@@ -41,12 +40,12 @@ export const p = (html: string, style = '') => td(html, `padding-top:12px;font-s
 export const small = (html: string) => td(html, `padding-top:8px;font-size:12px;line-height:18px;color:${E.muted};`);
 
 /** Bulletproof button (table cell with bgcolor, works in Outlook). */
-export function button(label: string, href: string, { ghost = false, align = 'left' }: { ghost?: boolean; align?: 'left' | 'center' } = {}): string {
+export function button(label: string, href: string, { ghost = false, align = 'left', icon }: { ghost?: boolean; align?: 'left' | 'center'; icon?: 'apple' | 'google' } = {}): string {
   const bg = ghost ? E.card : E.accentBg;
   const color = ghost ? E.accent : '#FFFFFF';
   return td(`<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="${align}"${align === 'center' ? ' style="margin:0 auto;"' : ''}><tr>
 <td bgcolor="${bg}" style="background:${bg};border:2px solid ${E.accentBg};border-radius:8px;padding:12px 26px;mso-padding-alt:12px 26px;font-family:${E.font};font-size:15px;font-weight:700;line-height:20px;">
-<a href="${esc(href)}" style="color:${color};text-decoration:none;display:inline-block;">${esc(label)}</a>
+<a href="${esc(href)}" style="color:${color};text-decoration:none;display:inline-block;">${icon ? `<img src="${publicUrl()}/mail-${icon}.png" width="18" height="18" alt="" style="display:inline-block;vertical-align:-3px;border:0;width:18px;height:18px;">&nbsp;&nbsp;` : ''}${esc(label)}</a>
 </td></tr></table>`, `padding-top:18px;`, align === 'center' ? 'align="center"' : '');
 }
 

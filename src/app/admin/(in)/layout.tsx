@@ -8,7 +8,7 @@ import AdminShell from './AdminShell';
 // Everything under /admin except the sign-in page: only for a signed-in admin.
 // The endpoints check the session themselves as well (src/lib/auth.ts).
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: 'eSIM admin | RHC Solutions' };
+export const metadata: Metadata = { title: 'Admin | eSIM Heimman' };
 
 const ROLE = { super: 'Super admin', operator: 'Operator', manager: 'Company manager' };
 

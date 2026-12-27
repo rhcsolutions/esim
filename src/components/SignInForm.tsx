@@ -36,9 +36,9 @@ export default function SignInForm({ siteKey, next }: { siteKey: string; next: s
     widget.current?.reset();
   };
 
-  if (id) return <div className="rh-form rh-esim-form"><CodeForm email={email.trim()} action={t('Sign in')} busy={busy} problem={problem} onCode={(code) => signIn({ id, code })} onBack={() => { setId(''); setError(''); }} /></div>;
+  if (id) return <div className="rh-card"><CodeForm email={email.trim()} action={t('Sign in')} busy={busy} problem={problem} onCode={(code) => signIn({ id, code })} onBack={() => { setId(''); setError(''); }} /></div>;
   return (
-    <form className="rh-form rh-esim-form" onSubmit={submit} noValidate>
+    <form className="rh-card" onSubmit={submit} noValidate>
       <div className="rh-field">
         <label htmlFor="login-email">{t('Email')}</label>
         <input id="login-email" type="email" autoComplete="username" inputMode="email" maxLength={200} value={email} onChange={(e) => setEmail(e.target.value)} />
@@ -49,7 +49,7 @@ export default function SignInForm({ siteKey, next }: { siteKey: string; next: s
           <input id="login-password" type="password" autoComplete="current-password" maxLength={200} value={password} onChange={(e) => setPassword(e.target.value)} />
         </div>
       )}
-      <div className="rh-field rh-turnstile">
+      <div className="rh-turnstile">
         <CloudflareTurnstile siteKey={siteKey} ref={widget} onVerify={(k) => setToken(k)} onError={() => { setToken(''); setError(t('Security verification failed. Please try again.')); }} onExpire={() => setToken('')} theme="dark" />
       </div>
       <button type="submit" className="rh-btn rh-btn-pri rh-submit" disabled={busy || !token || (way === 'password' && !password)}>{busy ? t('Sending…') : way === 'code' ? t('Email me a code') : t('Sign in')}</button>

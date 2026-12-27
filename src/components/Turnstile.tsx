@@ -31,14 +31,14 @@ interface CloudflareTurnstileProps {
    *  arrives through `onVerify` once the widget refreshes. */
   onExpire?: () => void;
   theme?: 'light' | 'dark';
-  /** 'normal' is 300px wide; it falls back to 'compact' when its container is narrower. */
-  size?: 'normal' | 'compact';
+  /** 'flexible' is as wide as the form, 300px at least; it falls back to 'compact' when its container is narrower. */
+  size?: 'normal' | 'compact' | 'flexible';
   ref?: Ref<CloudflareTurnstileHandle>;
 }
 
 const SCRIPT_SRC = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
 
-export default function CloudflareTurnstile({ siteKey, onVerify, onError, onExpire, theme = 'dark', size = 'normal', ref }: CloudflareTurnstileProps) {
+export default function CloudflareTurnstile({ siteKey, onVerify, onError, onExpire, theme = 'dark', size = 'flexible', ref }: CloudflareTurnstileProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const widgetIdRef = useRef<string | null>(null);
   const [isScriptLoaded, setIsScriptLoaded] = useState(false);
@@ -105,10 +105,10 @@ export default function CloudflareTurnstile({ siteKey, onVerify, onError, onExpi
       return;
     }
 
-    // The normal widget is a fixed 300px iframe; on a narrow phone card it would
+    // The widget is an iframe of 300px or more; on a narrow phone card it would
     // overflow the form (and the page), so use the compact one there.
     const available = container.parentElement?.clientWidth ?? 300;
-    const effectiveSize = size === 'normal' && available > 0 && available < 300 ? 'compact' : size;
+    const effectiveSize = size !== 'compact' && available > 0 && available < 300 ? 'compact' : size;
 
     try {
       widgetIdRef.current = window.turnstile.render(container, {

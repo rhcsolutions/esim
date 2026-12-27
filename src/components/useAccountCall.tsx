@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { FaExclamationTriangle } from 'react-icons/fa';
+import { MdErrorOutline } from 'react-icons/md';
 import { useLocale } from '@/components/LocaleProvider';
 
 const FAILED = 'Something went wrong. Please try again, or contact us.';
@@ -29,6 +29,6 @@ export function useAccountCall() {
     }
     return null;
   };
-  const problem = <div role="alert">{error && <div className="rh-form-msg err"><FaExclamationTriangle aria-hidden="true" /><span>{error}</span></div>}</div>;
+  const problem = <div role="alert">{error && <div className="rh-form-msg err"><MdErrorOutline aria-hidden="true" /><span>{error}</span></div>}</div>;
   return { t, locale, busy, call, problem, setError };
 }

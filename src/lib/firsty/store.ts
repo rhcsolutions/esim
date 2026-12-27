@@ -337,6 +337,12 @@ export interface Sold {
 }
 const soldFrom = (r: any): Sold => ({ destination: r.sold_to || '', megabytes: Number(r.megabytes || 0), days: Number(r.days || 0), byCompany: !!r.batch_id });
 
+/** What an order was sold as in the store. Null for gifts and approved requests. */
+export function soldOf(orderId: string): Sold | null {
+  const r = store().prepare("SELECT p.destination AS sold_to, p.batch_id, f.megabytes, f.days FROM purchases p LEFT JOIN offers f ON f.id = p.offer_id WHERE p.order_id = ? AND p.extends_order = ''").get(orderId) as any;
+  return r ? soldFrom(r) : null;
+}
+
 /** Every eSIM ordered for this address (gifts, requests and company orders too), newest first. Only for its proven owner. */
 export function esimsOfEmail(email: string, limit = 100): (FirstyOrder & Sold)[] {
   const rows = store()

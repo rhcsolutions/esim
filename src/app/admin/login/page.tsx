@@ -19,8 +19,8 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       <main className="mx-auto w-full max-w-sm px-4 py-16" id="main">
         <div className="mb-6 flex items-center gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo.png" alt="" width={34} height={34} />
-          <h1 className="heading-xl">eSIM admin</h1>
+          <img src="/logo.svg" alt="" width={34} height={34} />
+          <h1 className="heading-xl">eSIM Heimman</h1>
         </div>
         {fromMain && (
           <p className="mb-4 rounded border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-200">

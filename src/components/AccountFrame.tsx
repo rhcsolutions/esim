@@ -1,15 +1,15 @@
-import { FaReceipt, FaSimCard, FaUserCog } from 'react-icons/fa';
+import { MdManageAccounts, MdReceiptLong, MdSimCard } from 'react-icons/md';
 import type { Customer } from '@/lib/customers';
 
 /** The frame of the signed-in customer's pages: who is signed in, the menu, and the page. */
 export default function AccountFrame({ me, active, title, t, children }: { me: Customer; active: string; title: string; t: (s: string) => string; children: React.ReactNode }) {
   const items = [
-    { href: '/account', icon: FaSimCard, label: 'My eSIMs' },
-    { href: '/account/orders', icon: FaReceipt, label: 'Orders' },
-    { href: '/account/settings', icon: FaUserCog, label: 'Account information' },
+    { href: '/account', icon: MdSimCard, label: 'My eSIMs' },
+    { href: '/account/orders', icon: MdReceiptLong, label: 'Orders' },
+    { href: '/account/settings', icon: MdManageAccounts, label: 'Account information' },
   ];
   return (
-    <section className="rh-phero rh-gridbg">
+    <section className="rh-page">
       <div className="rh-wrap rh-acc">
         <div>
           <p className="rh-acc-who">{me.name && <strong>{me.name}</strong>}<span className="rh-ltr">{me.email}</span></p>

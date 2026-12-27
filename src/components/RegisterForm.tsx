@@ -46,13 +46,13 @@ export default function RegisterForm({ siteKey, countries, country: guess, next,
 
   if (id) {
     return (
-      <div className="rh-form rh-esim-form">
+      <div className="rh-card">
         <CodeForm email={v.email.trim()} action={t('Confirm my email')} busy={busy} problem={problem} onBack={() => { setId(''); setError(''); }} onCode={async (code) => { if (await call('POST', '/api/account/session', { id, code }, true)) window.location.assign(next); }} />
       </div>
     );
   }
   return (
-    <form className="rh-form rh-esim-form" onSubmit={submit} noValidate>
+    <form className="rh-card" onSubmit={submit} noValidate>
       <div className="rh-field">
         <label htmlFor="reg-name">{t('Full name')}</label>
         <input id="reg-name" autoComplete="name" maxLength={120} value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} />
@@ -67,13 +67,13 @@ export default function RegisterForm({ siteKey, countries, country: guess, next,
         <span>{t('I accept the terms of service.')} <a href="https://rhcsolutions.com/terms" target="_blank" rel="noreferrer">{t('Terms of Service')}</a></span>
       </label>
       {!me && (
-        <div className="rh-field rh-turnstile">
+        <div className="rh-turnstile">
           <CloudflareTurnstile siteKey={siteKey} ref={widget} onVerify={(k) => setToken(k)} onError={() => { setToken(''); setError(t('Security verification failed. Please try again.')); }} onExpire={() => setToken('')} theme="dark" />
         </div>
       )}
       <button type="submit" className="rh-btn rh-btn-pri rh-submit" disabled={busy || (!me && !token)}>{busy ? t('Sending…') : t('Continue')}</button>
       {problem}
-      <p className="rh-form-note">{t('We use your details only for your account and your orders.')} <a href="/privacy" target="_blank">{t('Privacy Policy')}</a></p>
+      <p className="rh-note">{t('We use your details only for your account and your orders.')} <a href="/privacy" target="_blank">{t('Privacy Policy')}</a></p>
     </form>
   );
 }

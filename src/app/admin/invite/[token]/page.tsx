@@ -14,7 +14,7 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
       <main className="mx-auto w-full max-w-sm px-4 py-16" id="main">
         <div className="mb-6 flex items-center gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo.png" alt="" width={34} height={34} />
+          <img src="/logo.svg" alt="" width={34} height={34} />
           <h1 className="heading-xl">{who ? 'Choose a password' : 'This link does not work'}</h1>
         </div>
         {who ? <InviteForm token={token} email={who.email} /> : (

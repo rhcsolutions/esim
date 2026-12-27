@@ -12,7 +12,7 @@ import { getSecret } from '@/lib/settings';
 /** The first step of buying: name, email and country, then the emailed code. Afterwards to the store, or back to the plan. */
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = { title: 'Create an account | RHC Solutions', robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: 'Create an account | eSIM Heimman', robots: { index: false, follow: false } };
 
 export default async function RegisterPage({ searchParams }: { searchParams: Promise<{ next?: string | string[] }> }) {
   const next = safeNext((await searchParams).next, '/');
@@ -23,12 +23,16 @@ export default async function RegisterPage({ searchParams }: { searchParams: Pro
   const countries = countryNames(locale);
   const here = me?.country || (await headers()).get('cf-ipcountry') || '';
   return (
-    <section className="rh-phero rh-gridbg">
+    <section className="rh-page">
       <div className="rh-wrap">
-        <h1>{me ? t('Finish my registration') : t('Create an account')}</h1>
-        {!me && <p className="lead">{t('Already registered?')} <a href={`/account/login?next=${encodeURIComponent(next)}`}>{t('Sign in')}</a></p>}
         <BuySteps now={1} t={t} />
-        <div className="rh-login"><RegisterForm siteKey={getSecret('TURNSTILE_SITE_KEY')} countries={countries} country={countries.some((c) => c.code === here) ? here : ''} next={next} me={me ? { name: me.name, email: me.email } : undefined} /></div>
+        <div className="rh-split rh-gap">
+          <div>
+          <h1>{me ? t('Finish my registration') : t('Create an account')}</h1>
+          {!me && <p className="rh-lead">{t('Already registered?')} <a href={`/account/login?next=${encodeURIComponent(next)}`}>{t('Sign in')}</a></p>}
+          </div>
+          <RegisterForm siteKey={getSecret('TURNSTILE_SITE_KEY')} countries={countries} country={countries.some((c) => c.code === here) ? here : ''} next={next} me={me ? { name: me.name, email: me.email } : undefined} />
+        </div>
       </div>
     </section>
   );

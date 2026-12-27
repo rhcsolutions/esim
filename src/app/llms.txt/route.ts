@@ -1,3 +1,4 @@
+import { BRAND } from '@/lib/brand';
 import { publicUrl } from '@/lib/settings';
 import { searchOn } from '@/lib/seo';
 import { businessOffer, defaultCurrency } from '@/lib/store-settings';
@@ -11,7 +12,7 @@ export function GET() {
   const site = publicUrl();
   const { places } = storefront(defaultCurrency(), 'en', (s) => s);
   const b = businessOffer();
-  const text = `# RHC Solutions eSIM
+  const text = `# ${BRAND}
 
 > Store for prepaid travel eSIMs: mobile data abroad without roaming charges. ${places.length} destinations. The eSIM arrives by email and is installed with a tap or a QR code.
 
@@ -26,7 +27,7 @@ export function GET() {
 - [Store](${site}/): all destinations, gift codes
 - [Business](${site}/#business): offers for companies from ${b.from} eSIMs${b.discount ? `, ${b.discount}% less in one order` : ''}
 - [Questions](${site}/#questions): phones, own number, public Wi-Fi, privacy
-- [Contact](https://rhcsolutions.com/contact)
+- [Contact](${publicUrl()}/contacts)
 
 ## Destinations
 

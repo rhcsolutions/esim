@@ -17,7 +17,7 @@ interface Purchase {
   provider: 'stripe' | 'revolut' | 'account'; batchId: string; paidAt: string; refundedAt: string; orderId: string; error: string; stripeUrl: string; extendsOrder: string;
 }
 interface Cancel { id: string; name: string; email: string; askedAt: string; plan: string; price: string; installed: boolean }
-interface View { status: Status; revolut: Way & { revolutMode: string }; rateCard: { countries: number; multiplier: number }; pricing: Pricing | null; currencies: string[]; offers: Offer[]; purchases: Purchase[]; products: { total: number; done: number; running: boolean; error: string }; cancels: Cancel[] }
+interface View { status: Status; revolut: Way & { revolutMode: string }; rateCard: { countries: number; multiplier: number }; market: { plans: number; day: string }; pricing: Pricing | null; currencies: string[]; offers: Offer[]; purchases: Purchase[]; products: { total: number; done: number; running: boolean; error: string }; cancels: Cancel[] }
 
 const when = (iso: string) => new Date(iso).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
 const Mode = (m: string) => (m === 'live' ? 'Live' : 'Test');
@@ -290,6 +290,12 @@ export default function Payments({ isSuper, variants, staticPlans, onOrdered }: 
             </label>
             <button type="submit" className="btn-secondary min-h-[44px]" disabled={!!busy || (!card.trim() && !times.trim())}>{busy === 'card' ? 'Saving…' : 'Save'}</button>
           </form>
+          {view.market.plans > 0 && (
+            <div className="mt-4 space-y-2 border-t border-dark-border pt-3">
+              <p className="text-text-secondary">{view.market.plans} plans have a price set from what other stores ask ({view.market.day}). For them the multiplier does not count.</p>
+              <button type="button" className="btn-secondary min-h-[44px]" disabled={!!busy || !!job?.running} onClick={async () => { const j = await send('market-off', 'POST', { action: 'market-off' }); if (j) setMsg({ ok: true, text: 'From the next “Price all plans” on, every price is the cost times the multiplier again.' }); }}>Use the multiplier for all plans</button>
+            </div>
+          )}
           {view.rateCard.countries > 0 && view.rateCard.multiplier > 0 && (
             <div className="mt-4 space-y-2 border-t border-dark-border pt-3">
               <p className="text-text-secondary">Put every one-time country plan on the rate card on the price list. Plans already there get the new price; plans you took off sale stay off sale.</p>

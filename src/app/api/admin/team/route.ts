@@ -40,8 +40,8 @@ async function sendLink(who: Admin): Promise<{ link: string; emailed: boolean }>
   const sent = await sendCustomerEmail({
     to: who.email,
     name: who.name,
-    subject: 'Your eSIM account at RHC Solutions',
-    html: shell([h1('Choose your password'), p(`Hello${who.name ? ` ${esc(who.name)}` : ''}, you have access to the eSIM service of RHC Solutions as ${ROLE_TEXT[who.role]}. Choose a password to sign in.`), button('Choose a password', link), small(`The link works once, for ${INVITE_HOURS} hours. If you did not expect this email, ignore it.`)].join(''), { preheader: 'Choose a password to sign in', footer: 'You are receiving this email because an account was made for this address.' }),
+    subject: 'Your eSIM admin account',
+    html: shell([h1('Choose your password'), p(`Hello${who.name ? ` ${esc(who.name)}` : ''}, you have access to the eSIM admin as ${ROLE_TEXT[who.role]}. Choose a password to sign in.`), button('Choose a password', link), small(`The link works once, for ${INVITE_HOURS} hours. If you did not expect this email, ignore it.`)].join(''), { preheader: 'Choose a password to sign in', footer: 'You are receiving this email because an account was made for this address.' }),
   });
   return { link, emailed: sent.ok };
 }

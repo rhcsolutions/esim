@@ -21,6 +21,9 @@ import {
   type GiftCode,
   type Registration,
 } from './store';
+import { esimsOfEmail, getOrderByToken, paymentsOfEmail } from './store';
+import { money } from './money';
+import type { Customer } from '../customers';
 import { installUrl, sendInstallEmail } from './email';
 import { announceOrder } from './report';
 import { alertOwner, siteUrl } from './notify';
@@ -225,6 +228,52 @@ export async function requestBusiness(raw: { company?: unknown; name?: unknown; 
   createRegistration({ kind: 'business', status: 'waiting', name, email, giftCode: '', destination: 'global', message, ip });
   await alertOwner(`Business request: ${quantity} eSIMs for ${company}`, [`Contact: ${name} (${email})`, message, `Add the company and invite its manager: ${siteUrl()}/admin/account#companies`, `Requests: ${siteUrl()}/admin#firsty-requests`]);
   return { ok: true, status: 200, message: 'Thank you. We will email you an offer.' };
+}
+
+/** One eSIM as the owner needs it to answer a customer. Never the activation code. */
+const esimLines = (o: FirstyOrder & { destination?: string }): string[] => [
+  `${o.destination ? `${placeName(o.destination)}, ` : ''}${o.planName || o.planReference}`,
+  `  Status: ${o.terminatedAt ? 'ended' : o.activatedAt ? 'in use' : o.installedAt ? 'installed' : o.status === 'complete' ? 'ready to install' : o.status}${o.cancelState ? `, cancellation: ${o.cancelState}` : ''}`,
+  `  Ordered: ${o.createdAt.slice(0, 16).replace('T', ' ')} UTC`,
+  o.installedAt && `  Installed: ${o.installedAt.slice(0, 16).replace('T', ' ')} UTC`,
+  o.iccid && `  ICCID: ${o.iccid}`,
+  `  Order: ${o.id}`,
+  o.error && `  Problem: ${o.error}`,
+].filter(Boolean) as string[];
+
+/**
+ * The contact form: the message goes to the owner at once (Telegram, and email
+ * when it is set up) with what they need to answer it, and is not stored. What
+ * is known about a customer is added only for the signed-in owner of the
+ * address, or for the eSIM whose private link they came from.
+ */
+export async function contactOwner(raw: { name?: unknown; email?: unknown; message?: unknown; esim?: unknown; link?: unknown; locale?: unknown }, ip: string, me: Customer | null): Promise<RegisterResult> {
+  const name = me?.name || text(raw.name, 120);
+  const email = me?.email || text(raw.email, 200).toLowerCase();
+  const message = String(raw.message ?? '').replace(/[^\S\n]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, 2000);
+  if (!name) return { ok: false, status: 400, message: 'Enter your name.' };
+  if (!EMAIL.test(email)) return { ok: false, status: 400, message: 'That email address does not look right.' };
+  if (!message) return { ok: false, status: 400, message: 'Write your message.' };
+  if (overLimit(`contact:${ip}`, 5, HOUR)) return { ok: false, status: 429, message: 'Too many requests. Try again in an hour.' };
+
+  const all = me ? esimsOfEmail(me.email) : [];
+  const about = all.find((o) => o.id === String(raw.esim || '')) || getOrderByToken(String(raw.link || ''));
+  const others = all.filter((o) => o.id !== about?.id);
+  const paid = me ? paymentsOfEmail(me.email) : [];
+  const { delivered } = await alertOwner(`Message from ${name}`, [
+    message,
+    '\n— Customer',
+    `Name: ${name}`,
+    `Email: ${email}${me ? ' (signed in, confirmed address)' : ' (typed in, not confirmed)'}`,
+    me?.country ? `Country: ${placeName(me.country)}` : '',
+    `Language: ${text(raw.locale, 5) || 'en'}`,
+    about ? `\n— Writes about this eSIM\n${esimLines(about).join('\n')}${about.customerEmail.toLowerCase() === email ? '' : `\n  Ordered for: ${about.customerName} (${about.customerEmail})`}` : '',
+    others.length ? `\n— ${about ? 'Other eSIMs' : 'eSIMs'}: ${others.length}\n${others.slice(0, 3).map((o) => esimLines(o).join('\n')).join('\n')}` : '',
+    paid.length ? `\n— Payments: ${paid.length}\n${paid.slice(0, 5).map((p) => `${(p.paidAt || p.createdAt).slice(0, 10)}  ${p.planName}, ${p.byCompany ? 'paid by a company' : `${money(p.amount, p.currency)} through ${p.provider}`}, ${p.status}`).join('\n')}` : '',
+    `\nAnswer by email: ${email}`,
+    `Orders: ${siteUrl()}/admin`,
+  ]);
+  return delivered ? { ok: true, status: 200, message: 'Thank you. We have your message and will reply by email.' } : { ok: false, status: 503, message: 'We could not send your message just now. Please try again later.' };
 }
 
 /** The owner has answered a business request. */

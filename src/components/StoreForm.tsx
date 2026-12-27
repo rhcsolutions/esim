@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { FaCheckCircle, FaExclamationTriangle } from 'react-icons/fa';
+import { MdAccountCircle, MdCheckCircle, MdErrorOutline } from 'react-icons/md';
 import CloudflareTurnstile, { type CloudflareTurnstileHandle } from '@/components/Turnstile';
 import { useLocale } from '@/components/LocaleProvider';
 import PayLogos from '@/components/PayLogos';
@@ -51,16 +51,14 @@ function useSend(siteKey: string) {
   };
 
   const check = (
-    <>
-      <div className="rh-field rh-turnstile">
+      <div className="rh-turnstile">
         <CloudflareTurnstile siteKey={siteKey} ref={widget} onVerify={(k) => { setToken(k); setIssue(''); }} onError={() => { setToken(''); setIssue(t('Security verification failed. Please try again.')); }} onExpire={() => setToken('')} theme="dark" />
       </div>
-    </>
   );
-  const hint = !token && !busy ? <p className="rh-submit-hint">{issue || t('Complete the verification to continue')}</p> : null;
+  const hint = !token && !busy ? <p className="rh-hint">{issue || t('Complete the verification to continue')}</p> : null;
   const answer = (
     <div role="alert">
-      {outcome && <div className={`rh-form-msg ${outcome.ok ? 'ok' : 'err'}`}>{outcome.ok ? <FaCheckCircle aria-hidden="true" /> : <FaExclamationTriangle aria-hidden="true" />}<span>{outcome.text}</span></div>}
+      {outcome && <div className={`rh-form-msg ${outcome.ok ? 'ok' : 'err'}`}>{outcome.ok ? <MdCheckCircle aria-hidden="true" /> : <MdErrorOutline aria-hidden="true" />}<span>{outcome.text}</span></div>}
     </div>
   );
   return { t, token, busy, outcome, send, check, hint, answer };
@@ -73,7 +71,7 @@ function Field({ id, label, error, children }: { id: string; label: string; erro
     <div className="rh-field">
       <label htmlFor={id}>{label}</label>
       {children}
-      {error && <p id={`${id}-err`} className="rh-field-err"><FaExclamationTriangle aria-hidden="true" /> {error}</p>}
+      {error && <p id={`${id}-err`} className="rh-field-err"><MdErrorOutline aria-hidden="true" /> {error}</p>}
     </div>
   );
 }
@@ -89,7 +87,7 @@ function Trap({ value, set }: { value: string; set: (v: string) => void }) {
 }
 
 /** `me` is set once the visitor is registered in full; before that the plans lead to the registration. `extend`: the eSIM the plan is added to. */
-export function BuyForm({ plans, plan: wanted, ways, currency, destination, siteKey, me, signedIn, here, extend, logos, payLabel }: { plans: Plan[]; plan?: string; ways: string[]; currency: string; destination: string; siteKey: string; me?: { name: string; email: string }; signedIn: boolean; here: string; extend?: string; logos: PayMethod[]; payLabel: string }) {
+export function BuyForm({ plans, plan: wanted, ways, currency, destination, siteKey, me, signedIn, here, extend, logos, payLabel, children }: { plans: Plan[]; plan?: string; ways: string[]; currency: string; destination: string; siteKey: string; me?: { name: string; email: string }; signedIn: boolean; here: string; extend?: string; logos: PayMethod[]; payLabel: string; children?: React.ReactNode }) {
   const { t, token, busy, outcome, send, check, hint, answer } = useSend(siteKey);
   const [picked, setPicked] = useState(plans.find((p) => p.id === wanted)?.id || plans[Math.min(2, plans.length - 1)]?.id || '');
   const [way, setWay] = useState(ways[0] || '');
@@ -108,30 +106,35 @@ export function BuyForm({ plans, plan: wanted, ways, currency, destination, site
 
   return (
     <form className="rh-buy" onSubmit={submit} noValidate>
-      <fieldset className="rh-plans">
-        <legend>{t('Choose a plan')}</legend>
+      <div className="rh-card">
+      <fieldset className="rh-choice rh-plans" aria-labelledby="plans-title">
+        <h2 id="plans-title">{t('Choose a plan')}</h2>
         {plans.map((p) => (
           <label key={p.id} className={p.id === plan.id ? 'on' : ''} data-plan={p.size}>
             <input type="radio" name="plan" checked={p.id === plan.id} onChange={() => setPicked(p.id)} />
-            <strong className="rh-ltr">{p.size}</strong>
-            <span>{p.valid}</span>
+            <span><strong className="rh-ltr">{p.size}</strong><small>{p.valid}</small></span>
             <b className="rh-ltr">{p.price}</b>
           </label>
         ))}
       </fieldset>
-      <div className="rh-form rh-esim-form">
+      {children && <div className="rh-aside">{children}</div>}
+      </div>
+      <div className="rh-card">
         <p className="rh-total"><span><bdi className="rh-ltr">{plan.size}</bdi> · {plan.valid}</span><b className="rh-ltr">{plan.price}</b></p>
         {outcome?.ok && !busy ? answer : !me ? (
           <>
             <p>{t('To buy, you need an account with a confirmed email address. It takes a minute.')}</p>
             <a className="rh-btn rh-btn-pri rh-submit" href={`/account/register?next=${encodeURIComponent(`${here}?plan=${plan.id}`)}`}>{signedIn ? t('Finish my registration') : t('Create my account')}</a>
-            {!signedIn && <p className="rh-form-note"><a href={`/account/login?next=${encodeURIComponent(`${here}?plan=${plan.id}`)}`}>{t('I already have an account')}</a></p>}
+            {!signedIn && <p className="rh-note"><a href={`/account/login?next=${encodeURIComponent(`${here}?plan=${plan.id}`)}`}>{t('I already have an account')}</a></p>}
           </>
         ) : (
           <>
-            <p className="rh-buyer">{extend ? t('The plan is added to the eSIM you already have.') : t('Your eSIM goes to:')} <strong>{me.name}</strong> <bdi className="rh-ltr">{me.email}</bdi> <a href="/account/settings">{t('Change')}</a></p>
+            <div className="rh-buyer">
+              <span>{extend ? t('The plan is added to the eSIM you already have.') : t('Your eSIM goes to:')}</span>
+              <div><MdAccountCircle aria-hidden="true" /><p><strong>{me.name}</strong><bdi className="rh-ltr">{me.email}</bdi></p><a className="rh-textbtn" href="/account/settings">{t('Change')}</a></div>
+            </div>
             {ways.length > 1 && (
-              <fieldset className="rh-esim-kind">
+              <fieldset className="rh-choice">
                 <legend>{t('Pay with')}</legend>
                 {ways.map((w) => <label key={w} className={w === way ? 'on' : ''}><input type="radio" name="way" checked={w === way} onChange={() => setWay(w)} /><span>{w === 'revolut' ? 'Revolut Pay' : t('Card, Apple Pay or Google Pay')}</span></label>)}
               </fieldset>
@@ -148,7 +151,7 @@ export function BuyForm({ plans, plan: wanted, ways, currency, destination, site
             {hint}
             {answer}
             {canPay && <PayLogos methods={logos} label={payLabel} />}
-            <p className="rh-form-note">
+            <p className="rh-note">
               {canPay ? t('You pay on the secure page of Stripe or Revolut.') : t('You cannot pay online yet. Send a request and we will reply by email.')}{' '}
               {t('By submitting this form, you agree to our')} <a href="/privacy">{t('privacy policy')}</a>.
             </p>
@@ -187,7 +190,7 @@ function BusinessFields({ from, siteKey }: { from: number; siteKey: string }) {
 
   if (outcome?.ok) return answer;
   return (
-    <form className="rh-form rh-esim-form" onSubmit={submit} noValidate>
+    <form className="rh-card" onSubmit={submit} noValidate>
       <div className="rh-field-row">
         <Field id="biz-company" label={t('Company')} error={errors.company}><input id="biz-company" autoFocus autoComplete="organization" maxLength={120} value={v.company} onChange={put('company')} {...wrong('biz-company', errors.company)} /></Field>
         <Field id="biz-quantity" label={t('How many eSIMs?')} error={errors.quantity}><input id="biz-quantity" inputMode="numeric" maxLength={5} value={v.quantity} onChange={put('quantity')} {...wrong('biz-quantity', errors.quantity)} /></Field>
@@ -200,7 +203,43 @@ function BusinessFields({ from, siteKey }: { from: number; siteKey: string }) {
       <button type="submit" className="rh-btn rh-btn-pri rh-submit" disabled={busy || !token}>{busy ? t('Sending…') : t('Send request')}</button>
       {hint}
       {answer}
-      <p className="rh-form-note">{t('By submitting this form, you agree to our')} <a href="/privacy">{t('privacy policy')}</a>.</p>
+      <p className="rh-note">{t('By submitting this form, you agree to our')} <a href="/privacy">{t('privacy policy')}</a>.</p>
+    </form>
+  );
+}
+
+/** A message to the store. `me`: signed in, so we know who writes. `about`: the eSIM the page they came from was about. */
+export function ContactForm({ siteKey, me, about }: { siteKey: string; me?: { name: string; email: string }; about: { esim?: string; link?: string } }) {
+  const { t, token, busy, outcome, send, check, hint, answer } = useSend(siteKey);
+  const [v, setV] = useState({ name: me?.name || '', email: me?.email || '', message: '', website: '' });
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const put = (k: keyof typeof v) => (e: { target: { value: string } }) => setV({ ...v, [k]: e.target.value });
+
+  const submit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const found: Record<string, string> = {};
+    if (!v.name.trim()) found.name = t('Enter your name.');
+    if (!EMAIL.test(v.email.trim())) found.email = t('That email address does not look right.');
+    if (!v.message.trim()) found.message = t('Write your message.');
+    setErrors(found);
+    if (Object.keys(found).length) return void focusFirst(e.currentTarget);
+    if (token && !busy) send({ kind: 'contact', ...v, ...about });
+  };
+
+  if (outcome?.ok) return answer;
+  return (
+    <form className="rh-card" onSubmit={submit} noValidate>
+      <div className="rh-field-row">
+        <Field id="contact-name" label={t('Full name')} error={errors.name}><input id="contact-name" autoComplete="name" maxLength={120} readOnly={!!me?.name} value={v.name} onChange={put('name')} {...wrong('contact-name', errors.name)} /></Field>
+        <Field id="contact-email" label={t('Email')} error={errors.email}><input id="contact-email" type="email" autoComplete="email" maxLength={200} readOnly={!!me} value={v.email} onChange={put('email')} {...wrong('contact-email', errors.email)} /></Field>
+      </div>
+      <Field id="contact-message" label={t('Your message')} error={errors.message}><textarea id="contact-message" rows={6} maxLength={2000} value={v.message} onChange={put('message')} {...wrong('contact-message', errors.message)} /></Field>
+      <Trap value={v.website} set={(website) => setV({ ...v, website })} />
+      {check}
+      <button type="submit" className="rh-btn rh-btn-pri rh-submit" disabled={busy || !token}>{busy ? t('Sending…') : t('Send message')}</button>
+      {hint}
+      {answer}
+      <p className="rh-note">{t('By submitting this form, you agree to our')} <a href="/privacy">{t('privacy policy')}</a>.</p>
     </form>
   );
 }

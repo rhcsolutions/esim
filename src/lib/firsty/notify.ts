@@ -1,6 +1,7 @@
 // How the eSIM code reaches people: alerts to the owner (Telegram and email)
 // and emails to customers, both through plain HTTP calls. The credentials are
 // settings (see ../settings.ts), edited on /admin/settings.
+import { BRAND } from '@/lib/brand';
 import { getSecret, publicUrl } from '@/lib/settings';
 
 /** The public address of this app, without a trailing slash. */
@@ -35,7 +36,7 @@ async function sendEmail(input: {
 }): Promise<{ ok: boolean; error: string }> {
   const apiKey = getSecret('BREVO_API_KEY');
   if (!apiKey) return { ok: false, error: 'Email is not set up: add the Brevo API key in Settings.' };
-  const sender = { name: getSecret('SENDER_NAME') || 'RHC Solutions', email: getSecret('SENDER_EMAIL') || ownerEmail() };
+  const sender = { name: getSecret('SENDER_NAME') || BRAND, email: getSecret('SENDER_EMAIL') || ownerEmail() };
   if (!sender.email) return { ok: false, error: 'Email is not set up: add the sender address in Settings.' };
   try {
     const res = await fetch('https://api.brevo.com/v3/smtp/email', {

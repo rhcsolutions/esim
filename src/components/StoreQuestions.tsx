@@ -1,3 +1,4 @@
+import { MdExpandMore } from 'react-icons/md';
 import { jsonLd } from '@/lib/seo';
 
 /** What people ask before they buy. The same words go to search engines and AI as structured data. */
@@ -16,7 +17,7 @@ export default function StoreQuestions({ t }: { t: (s: string) => string }) {
       <div className="rh-wrap">
         <h2>{t('Questions about travel eSIMs')}</h2>
         <div className="rh-faq">
-          {QUESTIONS.map(([q, a]) => <details key={q}><summary>{t(q)}</summary><p>{t(a)}</p></details>)}
+          {QUESTIONS.map(([q, a]) => <details key={q}><summary>{t(q)}<MdExpandMore aria-hidden="true" /></summary><p>{t(a)}</p></details>)}
         </div>
       </div>
       <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd({ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: QUESTIONS.map(([q, a]) => ({ '@type': 'Question', name: t(q), acceptedAnswer: { '@type': 'Answer', text: t(a) } })) })} />
