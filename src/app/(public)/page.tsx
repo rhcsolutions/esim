@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import { MdFlightTakeoff, MdQrCodeScanner, MdTravelExplore } from 'react-icons/md';
 import { permanentRedirect } from 'next/navigation';
 import { BRAND } from '@/lib/brand';
 import EsimRegister from '@/components/EsimRegister';
@@ -118,9 +117,9 @@ export default async function StorePage({ searchParams }: { searchParams: Promis
         <div className="rh-wrap">
           <h2>{t('How it works')}</h2>
           <ol className="rh-how">
-            <li className="rh-card"><MdTravelExplore aria-hidden="true" /><strong>{t('Choose')}</strong> {t('Pick a destination and how much data you need.')}</li>
-            <li className="rh-card"><MdQrCodeScanner aria-hidden="true" /><strong>{t('Install')}</strong> {t('Open the email on your phone and tap Install, or scan the QR code.')}</li>
-            <li className="rh-card"><MdFlightTakeoff aria-hidden="true" /><strong>{t('Travel')}</strong> {t('Switch the eSIM on when you arrive and allow data roaming for it.')}</li>
+            <li className="rh-card"><img src="/icons/destinations.png" alt="" width={72} height={72} /><strong>{t('Choose')}</strong> {t('Pick a destination and how much data you need.')}</li>
+            <li className="rh-card"><img src="/icons/qr-install.png" alt="" width={72} height={72} /><strong>{t('Install')}</strong> {t('Open the email on your phone and tap Install, or scan the QR code.')}</li>
+            <li className="rh-card"><img src="/icons/roaming.png" alt="" width={72} height={72} /><strong>{t('Travel')}</strong> {t('Switch the eSIM on when you arrive and allow data roaming for it.')}</li>
           </ol>
           <p className="rh-fine">{t('Your phone must support eSIM and must not be locked to a network.')}</p>
         </div>

@@ -249,7 +249,7 @@ select option:disabled { color: var(--rh-outline); }
 .rh-split > div:first-child > p:not(.rh-saving, .rh-lead) { margin: 0; color: var(--rh-ts); }
 .rh-split .rh-saving { margin: 8px 0 0; color: var(--rh-pri); font-weight: 500; }
 .rh-how { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 0 0 16px; padding: 0; list-style: none; }
-.rh-how svg { display: block; margin-bottom: 16px; font-size: 32px; color: var(--rh-pri); }
+.rh-how img, .rh-pic { display: block; width: 72px; height: 72px; margin-bottom: 16px; }
 .rh-how strong { display: block; margin-bottom: 4px; color: var(--rh-tp); font-weight: 500; }
 .rh-how li { color: var(--rh-ts); }
 .rh-band:nth-of-type(even) .rh-how .rh-card { background: var(--rh-high); }

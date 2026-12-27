@@ -122,7 +122,7 @@ export default function AdminShell({ email, role, roleName, home, settings, star
         </button>
         <a className="adm-brand" href={home}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo.svg" alt="" width={26} height={26} />
+          <img src="/logo-mark.png" alt="" width={26} height={26} />
           <span>eSIM Heimman</span>
         </a>
         <span className="adm-grow" />

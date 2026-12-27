@@ -33,7 +33,7 @@ export default async function PublicLayout({ children }: { children: React.React
           <div className="rh-wrap">
             <a className="rh-brand" href={pathIn('/')}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/logo.svg" alt="" width={32} height={32} />
+              <img src="/logo-mark.png" alt="" width={32} height={32} />
               <span>eSIM <b>Heimman</b></span>
             </a>
             <nav className="rh-top-nav" aria-label="eSIM">

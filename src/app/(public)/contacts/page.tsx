@@ -19,6 +19,8 @@ export default async function ContactPage({ searchParams }: { searchParams: Prom
     <section className="rh-page">
       <div className="rh-wrap rh-split">
         <div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="rh-pic" src="/icons/support.png" alt="" width={72} height={72} />
           <h1>{t('Contact')}</h1>
           <p className="rh-lead">{t('Write to us and we will reply by email.')}</p>
         </div>
