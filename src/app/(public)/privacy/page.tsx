@@ -30,7 +30,7 @@ export default function PrivacyPage() {
         <p className="rh-lead">What this eSIM store keeps about you, why, for how long, and how to see or delete it. Version {TERMS_VERSION}.</p>
 
         <h2>Who is responsible</h2>
-        <p>{who.name}{who.address && `, ${who.address}`}. Write to us about your data through {contact}.</p>
+        <p>{who.name}{who.address && `, ${who.address}`}{who.nif && `, tax number (NIF) ${who.nif}`}.{who.registration && ` ${who.registration}.`} Write to us about your data through {contact}.</p>
 
         <h2>What we keep, and why</h2>
         <ul>

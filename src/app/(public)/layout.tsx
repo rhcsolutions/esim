@@ -57,6 +57,8 @@ export default async function PublicLayout({ children }: { children: React.React
               <a href="/contacts">{t('Contact')}</a>
               <a href="/privacy">{t('Privacy Policy')}</a>
               <a href="/terms">{t('Terms of Service')}</a>
+              {/* The Portuguese complaints book: the law wants it easy to find, under its own name. */}
+              <a href="https://www.livroreclamacoes.pt/" target="_blank" rel="noreferrer" lang="pt">Livro de Reclamações</a>
               {google && <CookieSettings />}
             </nav>
           </div>

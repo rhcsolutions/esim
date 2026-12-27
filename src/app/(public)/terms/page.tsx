@@ -24,7 +24,7 @@ export default function TermsPage() {
         <p className="rh-lead">The agreement between you and us when you use this store or buy an eSIM here. Version {TERMS_VERSION}.</p>
 
         <h2>Who we are</h2>
-        <p>{BRAND} is the store of {who.name}{who.address && `, ${who.address}`} (“we”). You can reach us through <a href="/contacts">our contact page</a>{who.email && <> or at <a href={`mailto:${who.email}`}>{who.email}</a></>}.</p>
+        <p>{BRAND} is the store of {who.name}{who.address && `, ${who.address}`}{who.nif && `, tax number (NIF) ${who.nif}`} (“we”).{who.registration && ` ${who.registration}.`} You can reach us through <a href="/contacts">our contact page</a>{who.email && <> or at <a href={`mailto:${who.email}`}>{who.email}</a></>}.</p>
         <p>Where these terms say “consumer”, they mean a person who buys for private use and not for a business.</p>
 
         <h2>Your account</h2>

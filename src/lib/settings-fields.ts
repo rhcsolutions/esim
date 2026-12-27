@@ -1,6 +1,7 @@
 // The settings the owner edits on /admin/settings: one list for the page and
 // for the endpoint that saves them. Secrets are never sent back to the page whole.
 import { CURRENCIES } from './fx';
+import { isNif } from './nif';
 import { ZOHO_REGIONS } from './zoho';
 
 export interface SettingField {
@@ -149,16 +150,18 @@ export const SETTING_GROUPS: SettingGroup[] = [
   {
     id: 'privacy',
     section: CUSTOMERS,
-    title: 'Privacy (GDPR)',
-    about: 'Who is responsible for the customers’ data, as the law wants it named on the [privacy page](/privacy) and the [terms of service](/terms). Customers download and delete their data themselves in their account. IP addresses, unpaid checkouts and old requests are removed by themselves.',
+    title: 'Company and privacy (GDPR)',
+    about: 'The company behind the store, which is also responsible for the customers’ data, as the law wants it named on the [privacy page](/privacy) and the [terms of service](/terms). Customers download and delete their data themselves in their account. IP addresses, unpaid checkouts and old requests are removed by themselves.',
     steps: [
-      'Fill in the company’s full legal name, its postal address, and an address people can write to about their data.',
+      'Fill in the company’s full legal name, its postal address, its tax number, where it is registered, and an address people can write to about their data.',
       'Set for how many years your country wants payment records kept. After that, names and addresses are removed from them.',
       'Let a lawyer read the [terms of service](/terms) and the [privacy page](/privacy) before you rely on them. They describe what this app does, not everything your company does.',
     ],
     fields: [
       { key: 'LEGAL_NAME', label: 'Legal name of the company' },
       { key: 'LEGAL_ADDRESS', label: 'Postal address' },
+      { key: 'LEGAL_NIF', label: 'Tax number (NIF)', hint: 'The 9 digits, without PT. Shown on the privacy page and in the terms.', check: (v) => (isNif(v) ? '' : 'A NIF has 9 digits, without spaces or PT. Check it for a typing mistake.') },
+      { key: 'LEGAL_REGISTRATION', label: 'Company registration', hint: 'Shown as you write it, for example: Registered at the Commercial Registry Office of Lisbon under number 123456789, share capital €1,000.', check: (v) => (v.length <= 300 ? '' : 'Keep it under 300 characters.') },
       { key: 'PRIVACY_EMAIL', label: 'Email address for questions about data', hint: 'Shown on the privacy page and in the terms.', check: email },
       { key: 'RECORD_YEARS', label: 'Keep payment records for this many years', hint: '7 when empty.', check: (v) => (/^\d{1,2}$/.test(v) && Number(v) >= 1 && Number(v) <= 30 ? '' : 'Enter a whole number from 1 to 30.') },
     ],

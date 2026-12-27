@@ -148,7 +148,7 @@ export default function SettingsPage() {
               <h3 className="heading-md">{g.title}</h3>
               {g.id !== 'store' && <span className={`text-xs ${done ? 'text-emerald-300' : 'text-text-muted'}`}>{g.connected === null ? (done ? 'Set up' : 'Not set up') : done ? 'Connected' : 'Not connected'}</span>}
             </div>
-            <p className="mt-1 text-sm text-text-secondary">{g.about}</p>
+            <p className="mt-1 text-sm text-text-secondary">{linked(g.about)}</p>
           </div>
           <details className="rounded border border-dark-border px-3 text-sm" open={!done || undefined}>
             <summary className="cursor-pointer py-3 font-medium text-text-primary">How to set it up</summary>

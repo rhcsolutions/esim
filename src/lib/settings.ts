@@ -21,7 +21,7 @@ export function deleteSecret(key: string): void {
 }
 
 /** Who runs the store, for the terms, the privacy page and the footer of emails. Filled in by the owner in Settings. */
-export const legal = () => ({ name: getSecret('LEGAL_NAME') || 'RHC Solutions', address: getSecret('LEGAL_ADDRESS'), email: getSecret('PRIVACY_EMAIL'), recordYears: Number(getSecret('RECORD_YEARS')) || 7 });
+export const legal = () => ({ name: getSecret('LEGAL_NAME') || 'RHC Solutions', address: getSecret('LEGAL_ADDRESS'), nif: getSecret('LEGAL_NIF'), registration: getSecret('LEGAL_REGISTRATION').replace(/\.+$/, ''), email: getSecret('PRIVACY_EMAIL'), recordYears: Number(getSecret('RECORD_YEARS')) || 7 });
 
 /** The address customers, Firsty and Stripe reach this app at, without a trailing slash. */
 export function publicUrl(): string {
