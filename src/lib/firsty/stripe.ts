@@ -144,6 +144,11 @@ export function createStripe(deps: StripeDeps) {
       await call('DELETE', `/webhook_endpoints/${encodeURIComponent(id)}`);
     },
 
+    /** The ways to pay the owner switched on in Stripe. */
+    async paymentMethods(): Promise<unknown> {
+      return call('GET', '/payment_method_configurations?limit=100');
+    },
+
     /** A read that needs nothing but a working key. */
     async ping(): Promise<void> {
       await call('GET', '/checkout/sessions?limit=1');

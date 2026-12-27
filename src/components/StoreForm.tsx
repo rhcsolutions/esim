@@ -5,6 +5,8 @@ import { useEffect, useRef, useState } from 'react';
 import { FaCheckCircle, FaExclamationTriangle } from 'react-icons/fa';
 import CloudflareTurnstile, { type CloudflareTurnstileHandle } from '@/components/Turnstile';
 import { useLocale } from '@/components/LocaleProvider';
+import PayLogos from '@/components/PayLogos';
+import type { PayMethod } from '@/lib/pay-methods';
 import { isPaymentPage } from '@/lib/checkout-url';
 
 // The two store forms: buying a plan (or asking for it while online payment is
@@ -86,7 +88,7 @@ function Trap({ value, set }: { value: string; set: (v: string) => void }) {
   );
 }
 
-export function BuyForm({ plans, ways, currency, destination, siteKey, me }: { plans: Plan[]; ways: string[]; currency: string; destination: string; siteKey: string; me?: { name: string; email: string } }) {
+export function BuyForm({ plans, ways, currency, destination, siteKey, me, logos, payLabel }: { plans: Plan[]; ways: string[]; currency: string; destination: string; siteKey: string; me?: { name: string; email: string }; logos: PayMethod[]; payLabel: string }) {
   const { t, token, busy, outcome, send, check, hint, answer } = useSend(siteKey);
   const [picked, setPicked] = useState(plans[Math.min(2, plans.length - 1)]?.id || '');
   const [way, setWay] = useState(ways[0] || '');
@@ -140,6 +142,7 @@ export function BuyForm({ plans, ways, currency, destination, siteKey, me }: { p
             <button type="submit" className="rh-btn rh-btn-pri rh-submit" disabled={busy || !token}>{busy ? (canPay ? t('Opening the payment page…') : t('Sending…')) : canPay ? t('Continue to payment') : t('Send request')}</button>
             {hint}
             {answer}
+            {canPay && <PayLogos methods={logos} label={payLabel} />}
             <p className="rh-form-note">
               {canPay ? t('You pay on the secure page of Stripe or Revolut. Your eSIM is emailed to you right after the payment.') : t('You cannot pay online yet. Send a request and we will reply by email.')}{' '}
               {t('By submitting this form, you agree to our')} <a href="https://rhcsolutions.com/privacy">{t('privacy policy')}</a>.

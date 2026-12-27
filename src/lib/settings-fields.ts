@@ -72,6 +72,19 @@ export const SETTING_GROUPS: SettingGroup[] = [
     ],
   },
   {
+    id: 'search',
+    section: SELL,
+    title: 'Search engines and AI assistants',
+    about: 'Whether Google, Bing, ChatGPT and others may list the store. Each destination has its own page in every language, with a sitemap and a summary for AI. Accounts, install links, payments and the admin are never listed.',
+    steps: [
+      'Switch it on below and press Save.',
+      'Cloudflare adds its own rules to robots.txt that turn AI assistants away. To let them in, open [AI Crawl Control](https://dash.cloudflare.com/?to=/:account/:zone/ai) for this domain and allow the ones you want, and turn off the managed robots.txt.',
+      'Tell Google: add the site in [Search Console](https://search.google.com/search-console) and send it the address of the [sitemap](/sitemap.xml). Bing, which ChatGPT and Copilot use too: [Webmaster Tools](https://www.bing.com/webmasters).',
+      'New pages take days to weeks to show up. AI assistants read [llms.txt](/llms.txt).',
+    ],
+    fields: [{ key: 'SEARCH_ENGINES', label: 'Show the store in search engines and AI', choices: [{ value: 'off', label: 'No' }, { value: 'on', label: 'Yes' }] }],
+  },
+  {
     id: 'stripe',
     section: SELL,
     title: 'Stripe',
@@ -81,7 +94,7 @@ export const SETTING_GROUPS: SettingGroup[] = [
       'Open the API keys in Stripe: [Live](https://dashboard.stripe.com/apikeys) or [Test](https://dashboard.stripe.com/test/apikeys). Use the same mode as your Firsty account.',
       'Create a restricted key with Write access to Checkout Sessions, Webhook Endpoints, and Charges and Refunds. Stripe explains it in [Restricted API keys](https://docs.stripe.com/keys/restricted-api-keys).',
       'Paste the key below, press Save, then “Test the key”. The test only reads, so a missing Write right shows later, when it is first used.',
-      'Choose cards, Apple Pay, Google Pay and others under [Payment methods](https://dashboard.stripe.com/settings/payment_methods) in Stripe.',
+      'Choose cards, Apple Pay, Google Pay and others under [Payment methods](https://dashboard.stripe.com/settings/payment_methods) in Stripe. The logos in the store follow that page within an hour. For that, a restricted key also needs “Payment Method Configurations: Read”.',
       'Press “Turn on Stripe” under [Payments and prices](/admin#firsty-payments). The webhook and its signing secret are set up for you.',
     ],
     fields: [{ key: 'STRIPE_SECRET_KEY', label: 'Secret or restricted key', secret: true, check: (v) => (/^(sk|rk)_(test|live)_[A-Za-z0-9]{10,}$/.test(v) ? '' : 'A Stripe key starts with sk_test_, sk_live_, rk_test_ or rk_live_.') }],

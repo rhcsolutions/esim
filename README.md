@@ -11,6 +11,7 @@ It took over the eSIM pages that used to live on rhcsolutions.com.
 | `/` | Public page: use a gift code, ask for an eSIM, or buy one by card |
 | `/i/<token>` | A customer's private install page (QR code, install links) |
 | `/paid/<token>` | Where a buyer waits after paying |
+| `/esim/france`, `/de/esim/france` | The plans of one destination, with an address for each language |
 | `/account` | Customer account: my eSIMs with the data left, orders, name, devices. Signing in is an emailed code, no password |
 | `/admin` | eSIMs: orders, gift codes, requests, alerts, payments (Stripe, Revolut, refunds), rate card and price list |
 | `/admin/settings` | Selling (Firsty, store, Stripe, Revolut), messages (email, Telegram), protection and development (Turnstile, GitHub), each with a test button. Super admins only |

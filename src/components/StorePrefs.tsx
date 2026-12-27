@@ -11,6 +11,9 @@ export default function StorePrefs({ locale, currency, currencies, labels }: { l
   const [busy, start] = useTransition();
   const choose = (cookie: 'NEXT_LOCALE' | 'NEXT_CURRENCY', value: string) => {
     remember(cookie, value);
+    // An address with a language in it (/de/…) would keep that language.
+    const inAddress = /^\/([a-z]{2})(?=\/|$)/.exec(window.location.pathname)?.[1] || '';
+    if (cookie === 'NEXT_LOCALE' && LANGUAGES[inAddress]) return window.location.assign(window.location.pathname.slice(3) || '/');
     start(() => router.refresh());
   };
   return (

@@ -14,6 +14,8 @@ import { businessPrice, CURRENCIES } from '../fx';
 import { businessOffer, priceIn, storeCurrencies } from '../store-settings';
 import { client, describeError, InputError, lookupPlan, orderEsim, plansFor, REAL_VARIANT, retryOrder, type FirstyOrder } from './index';
 import { COUNTRY_CODES, REGIONS } from './countries';
+import { placePath } from '@/lib/destinations';
+import { methodsOn, payLogos, type PayMethod } from '@/lib/pay-methods';
 import { createRevolut, RevolutError, verifyRevolutDelivery } from './revolut';
 import { listCosts, priceMultiplier } from './rate-card';
 import { createStripe, StripeError, stripeKeyMode, verifyStripeDelivery } from './stripe';
@@ -127,6 +129,23 @@ export function revolutStatus(): Omit<PaymentsStatus, 'stripeMode'> & { revolutM
   const receiving = !!getSecret(R_SECRET);
   const modesMatch = configured && revolutMode() === firstyMode;
   return { configured, revolutMode: revolutMode(), firstyMode, modesMatch, receiving, ready: modesMatch && receiving, endpointUrl: `${siteUrl()}${REVOLUT_WEBHOOK_PATH}` };
+}
+
+const METHODS = 'PAY_METHODS';
+const gm = globalThis as unknown as { __esimMethodsAt?: number };
+
+/** Called every minute by the app's clock: reads once an hour which ways to pay are switched on in Stripe, for the logos. */
+export async function payMethodsTick(now = Date.now()): Promise<void> {
+  if (now < (gm.__esimMethodsAt || 0) || !stripeKeyMode(getSecret(KEY))) return;
+  gm.__esimMethodsAt = now + 10 * 60_000; // after a failure
+  const on = methodsOn(await stripe.paymentMethods());
+  if (on.length) setSecrets({ [METHODS]: on.join(' ') });
+  gm.__esimMethodsAt = now + 3600_000;
+}
+
+/** The logos of what can be paid with in these currencies. */
+export function payLogosFor(currencies: string[], ways: string[] = payWays()): PayMethod[] {
+  return payLogos(getSecret(METHODS).split(' ').filter(Boolean).length ? getSecret(METHODS).split(' ') : null, ways, currencies);
 }
 
 /** Ways to pay the store can offer right now. */
@@ -403,7 +422,7 @@ export async function startPurchase(raw: { name?: unknown; email?: unknown; offe
       email,
       name,
       successUrl: `${siteUrl()}/paid/${purchase.token}`,
-      cancelUrl: `${siteUrl()}/?to=${offer.destination}`,
+      cancelUrl: `${siteUrl()}${placePath(offer.destination)}`,
       locale: String(raw.locale || ''),
       invoice: false,
     });

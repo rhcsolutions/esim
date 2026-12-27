@@ -4,7 +4,7 @@ import { Suspense } from 'react';
 import AccountFrame from '@/components/AccountFrame';
 import SoldHead from '@/components/SoldHead';
 import { currentCustomer } from '@/lib/customers';
-import { dataSize, placeNamer } from '@/lib/destinations';
+import { dataSize, placeNamer, placePath } from '@/lib/destinations';
 import { client, usageOf } from '@/lib/firsty';
 import { ensureInstallToken, esimsOfEmail, type FirstyOrder } from '@/lib/firsty/store';
 import { getLocale, getTranslator } from '@/lib/i18n';
@@ -66,7 +66,7 @@ export default async function MyEsimsPage() {
         {(ready || o.destination) && (
           <footer>
             {ready && !o.terminatedAt && <a className={`rh-btn ${o.installedAt ? 'rh-btn-ghost' : 'rh-btn-pri'}`} href={`/i/${ensureInstallToken(o.id)}`}>{o.installedAt ? t('Details') : t('Install')}</a>}
-            {o.destination && <a className="rh-btn rh-btn-ghost" href={`/?to=${encodeURIComponent(o.destination)}`}>{t('Buy again')}</a>}
+            {o.destination && <a className="rh-btn rh-btn-ghost" href={placePath(o.destination)}>{t('Buy again')}</a>}
           </footer>
         )}
       </li>

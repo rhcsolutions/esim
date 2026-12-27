@@ -236,6 +236,19 @@ select option:disabled { color: var(--rh-tm); }
   .rh-plans label { padding-inline: 14px; column-gap: 12px; }
 }
 
+/* Ways to pay, questions */
+.rh-pay { display: flex; flex-wrap: wrap; gap: 7px; margin: 0; padding: 0; list-style: none; }
+.rh-pay img, .rh-pay span { display: flex; align-items: center; height: 29px; border-radius: 4px; }
+.rh-pay span { padding: 0 9px; background: #fff; color: #0B1024; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.rh-form .rh-pay { justify-content: center; margin-top: 18px; gap: 6px; }
+.rh-form .rh-pay img { width: 38px; height: 24px; }
+.rh-form .rh-pay span { height: 24px; padding: 0 7px; font-size: 11px; }
+.rh-faq { display: grid; gap: 10px; max-width: 820px; }
+.rh-faq details { border: 1px solid var(--rh-border); border-radius: 12px; background: var(--rh-card); }
+.rh-faq summary { padding: 16px 20px; font-weight: 600; cursor: pointer; }
+.rh-faq summary:hover { color: var(--rh-mint); }
+.rh-faq p { margin: 0; padding: 0 20px 18px; color: var(--rh-ts); line-height: 1.6; }
+
 /* Customer account */
 .rh-top-me { gap: 8px; white-space: nowrap; color: var(--rh-tp) !important; font-weight: 600; }
 .rh-top-me svg { font-size: 20px; color: var(--rh-mint); }

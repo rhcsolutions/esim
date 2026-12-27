@@ -5,7 +5,7 @@ import { FaGlobeEurope, FaSearch } from 'react-icons/fa';
 import { useLocale } from '@/components/LocaleProvider';
 
 /** A destination card. Names and prices are written by the server, so both sides draw the same text. */
-export interface Place { code: string; kind: 'country' | 'region' | 'global'; name: string; also: string; from: string; popular: boolean; flag: boolean }
+export interface Place { code: string; href: string; kind: 'country' | 'region' | 'global'; name: string; also: string; from: string; popular: boolean; flag: boolean }
 
 const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
@@ -41,7 +41,7 @@ export default function StoreBrowse({ places }: { places: Place[] }) {
         <ul className="rh-places">
           {shown.map((p) => (
             <li key={p.code}>
-              <a href={`/?to=${p.code}`} data-place={p.code}>
+              <a href={p.href} data-place={p.code}>
                 {p.flag
                   // eslint-disable-next-line @next/next/no-img-element
                   ? <img src={`/flags/${p.code}.svg`} alt="" width={42} height={28} loading="lazy" />

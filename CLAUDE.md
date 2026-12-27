@@ -14,7 +14,7 @@ A standalone Next.js app (App Router, React 19, TypeScript 7, Tailwind 4) that s
 - **npm only**, one `package-lock.json`. The build-time packages (TypeScript, Tailwind) are in `dependencies` on purpose: the server installs and builds by itself, whatever mode npm runs in.
 - **`app.js` stays a CommonJS loader and `ecosystem.config.js` is the server's**: pm2 runs `app.js`, which starts `server.mjs`. Don't add `"type": "module"` to package.json (it breaks the pm2 config file).
 - **Edits on the server are committed and pushed to the public repository by themselves** (`scripts/auto-sync.sh`, pm2 process `esim-sync`, every 15 minutes). Keep scratch files out of this folder.
-- **The whole address is `noindex`** (headers in `next.config.mjs`, metadata, robots.txt). No analytics or other third-party scripts: the only outside host is Cloudflare Turnstile, and the CSP allows nothing else.
+- **Search engines are the owner's switch** (`SEARCH_ENGINES` in Settings, off by default; `src/lib/seo.ts`). Only the store pages follow it: `/`, `/esim/<place>`, the same under `/<language>/`, `sitemap.xml` and `llms.txt`. Accounts, install links, payments, the admin and `/api` are always `noindex` (`next.config.mjs`). No analytics or other third-party scripts: the only outside host is Cloudflare Turnstile, and the CSP allows nothing else.
 
 ## Layout
 
@@ -30,6 +30,8 @@ A standalone Next.js app (App Router, React 19, TypeScript 7, Tailwind 4) that s
 | Currencies, exchange rates, business offer | `src/lib/fx.ts`, `src/lib/store-settings.ts` |
 | Rate card and pricing the catalogue | `src/lib/firsty/rate-card*.ts`, `priceCatalogue()` in `payments.ts` |
 | Version and checks on GitHub | `src/lib/github.ts` |
+| Search engines and AI: titles, keywords, structured data, addresses per language | `src/lib/seo.ts`, `src/proxy.ts`, `src/app/{robots.txt,sitemap.xml,llms.txt}` |
+| Payment logos: follow the Payment methods page in Stripe, by currency | `src/lib/pay-methods.ts`, `public/pay` |
 | Store and public pages | `src/app/(public)/*`, `src/components/Store*.tsx`, `src/components/EsimRegister.tsx` |
 | Admin screens | `src/app/admin/(in)/*` (signed-in only), `src/app/admin/login` |
 | Admin frame and left menu (links to each part by id) | `src/app/admin/(in)/AdminShell.tsx` |
@@ -41,7 +43,7 @@ A standalone Next.js app (App Router, React 19, TypeScript 7, Tailwind 4) that s
 ## Things that bite
 
 - **Every route is bundled with its own copy of each module.** Anything that must be one per process (the database handle, the Firsty client) is kept on `globalThis`. For the same reason, never test an error with `instanceof` when it may come from a shared object: use `isFirstyError()`. An unanswered Firsty order must stay "no answer yet" (`unknownOutcome`), never "refused", or "Try again" could order twice.
-- **Admin endpoints check the session themselves** with `adminOf(request)` / `adminEmail(request)`; there is no middleware. `adminOf` also refuses a changing request that comes from another site.
+- **Admin endpoints check the session themselves** with `adminOf(request)` / `adminEmail(request)`; `src/proxy.ts` only reads the language from the address and protects nothing. `adminOf` also refuses a changing request that comes from another site.
 - **Sign-in gives the same answer for every wrong detail**, and throttles: 5 wrong tries per account, 20 per address, 15 minutes. Passwords are scrypt hashes; a two-step code works once.
 - **Customers and admins never mix.** A customer (`customerOf(request)`, `currentCustomer()`) has no role and no admin rights. Their account shows everything ordered for its email address, so an address must be proven with an emailed code and can never be edited. A signed-in session is not enough reason to show another address's orders.
 - **The move is one-way.** Until the owner presses "Finish the move" on `/admin/account`, the app accepts an import and one-time entry links signed by rhcsolutions.com (its public key is read from that site; nothing is typed). Afterwards `openEnvelope()` refuses everything, for good. Webhook signing secrets are never moved: alerts and card payment are registered again from this app.

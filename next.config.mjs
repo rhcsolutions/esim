@@ -1,5 +1,4 @@
-// Headers for every answer. The whole address is kept out of search engines for
-// now (people arrive with a link or a gift code); the admin never is indexed.
+// Headers for every answer.
 const csp = [
   "default-src 'self'",
   "base-uri 'self'",
@@ -29,7 +28,6 @@ const nextConfig = {
         source: '/:path*',
         headers: [
           { key: 'Content-Security-Policy', value: csp },
-          { key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive' },
           { key: 'X-Content-Type-Options', value: 'nosniff' },
           { key: 'X-Frame-Options', value: 'DENY' },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
@@ -37,6 +35,8 @@ const nextConfig = {
           { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), interest-cohort=()' },
         ],
       },
+      // Never for search engines. The store pages say it themselves, by the owner's setting (src/lib/seo.ts).
+      { source: '/(i|paid|admin|account|api)/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive' }] },
       // Private links and the admin: never cached, never leak their address.
       { source: '/(i|paid|admin|account)/:path*', headers: [{ key: 'Cache-Control', value: 'private, no-store' }, { key: 'Referrer-Policy', value: 'no-referrer' }] },
     ];

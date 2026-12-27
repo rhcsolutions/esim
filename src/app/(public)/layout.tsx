@@ -1,8 +1,9 @@
 import { FaUserCircle } from 'react-icons/fa';
 import LocaleProvider from '@/components/LocaleProvider';
+import { QUESTIONS } from '@/components/StoreQuestions';
 import StorePrefs from '@/components/StorePrefs';
 import { currentCustomer } from '@/lib/customers';
-import { getLocale, messagesFor } from '@/lib/i18n';
+import { getLocale, getPathIn, messagesFor } from '@/lib/i18n';
 import { getCurrency, storeCurrencies } from '@/lib/store-settings';
 
 // The frame of the customer pages: RHC Solutions look, with the way back to
@@ -13,23 +14,27 @@ const MAIN = 'https://rhcsolutions.com';
 export default async function PublicLayout({ children }: { children: React.ReactNode }) {
   const locale = await getLocale();
   const messages = messagesFor(locale);
+  const pathIn = await getPathIn();
   const me = await currentCustomer();
   const t = (s: string) => messages[s] ?? s;
+  // The long answers are drawn by the server only: no need to send them twice.
+  const long = new Set(QUESTIONS.flat());
+  const forBrowser = Object.fromEntries(Object.entries(messages).filter(([k]) => !long.has(k)));
   return (
-    <LocaleProvider locale={locale} messages={messages}>
+    <LocaleProvider locale={locale} messages={forBrowser}>
       <div className="rh-site">
         <a className="rh-skip" href="#main">{t('Skip to content')}</a>
         <header className="rh-top">
           <div className="rh-wrap">
-            <a className="rh-brand" href="/">
+            <a className="rh-brand" href={pathIn('/')}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/logo.png" alt="" width={30} height={30} />
               <span>RHC Solutions</span>
               <small>eSIM</small>
             </a>
             <nav className="rh-top-nav" aria-label="eSIM">
-              <a className="rh-top-link" href="/#business">{t('For business')}</a>
-              <a className="rh-top-link" href="/#gift">{t('Gift code')}</a>
+              <a className="rh-top-link" href={pathIn('/#business')}>{t('For business')}</a>
+              <a className="rh-top-link" href={pathIn('/#gift')}>{t('Gift code')}</a>
             </nav>
             <a className="rh-top-link rh-top-me" href={me ? '/account' : '/account/login'}>
               <FaUserCircle aria-hidden="true" />

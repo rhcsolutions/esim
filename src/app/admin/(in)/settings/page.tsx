@@ -120,7 +120,7 @@ export default function SettingsPage() {
       {!groups && <p className="flex items-center gap-2 text-sm text-text-secondary"><FaSpinner className="animate-spin" aria-hidden /> Reading the settings…</p>}
 
       {(groups || []).map((g, i) => {
-        const need = g.fields.filter((f) => g.id !== 'store' && !f.choices && !/optional/i.test(f.label));
+        const need = g.fields.filter((f) => !['store', 'search'].includes(g.id) && !f.choices && !/optional/i.test(f.label));
         const done = need.every((f) => f.filled);
         const tried = tests[g.id];
         const dirty = g.fields.some((f) => changed.includes(f.key));

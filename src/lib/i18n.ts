@@ -20,9 +20,11 @@ function pick(code: string | undefined | null): string | null {
   return LOCALES.includes(c) ? c : null;
 }
 
-/** The visitor's language: their own choice (cookie) first, else what their device asks for. */
+/** The visitor's language: the one in the address, then their own choice (cookie) first, else what their device asks for. */
 export async function getLocale(): Promise<string> {
   try {
+    const inAddress = await getUrlLang();
+    if (inAddress) return inAddress;
     const chosen = pick((await cookies()).get(LOCALE_COOKIE)?.value);
     if (chosen) return chosen;
     const asked = String((await headers()).get('accept-language') || '')
@@ -40,6 +42,17 @@ export async function getLocale(): Promise<string> {
     /* no request (build time): English */
   }
   return 'en';
+}
+
+/** The language written in the address (/de/…), or ''. Set by src/proxy.ts. */
+export async function getUrlLang(): Promise<string> {
+  return pick((await headers()).get('x-esim-lang')) || '';
+}
+
+/** Store links stay in the language of the address. */
+export async function getPathIn(): Promise<(path: string) => string> {
+  const lang = await getUrlLang();
+  return (path) => (lang ? `/${lang}${path === '/' ? '' : path.replace(/^\/(?=#)/, '')}` : path);
 }
 
 const cache = new Map<string, Record<string, string>>();

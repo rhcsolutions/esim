@@ -7,7 +7,7 @@ export async function register() {
   if (g.__esimClock) return;
   const { dailyReportTick } = await import('@/lib/firsty/report');
   const { ratesTick } = await import('@/lib/store-settings');
-  const { resumeBatches } = await import('@/lib/firsty/payments');
+  const { payMethodsTick, resumeBatches } = await import('@/lib/firsty/payments');
   const { githubTick, markRunning } = await import('@/lib/github');
   markRunning();
   const { backupDaily } = await import('@/lib/db');
@@ -18,6 +18,7 @@ export async function register() {
       console.error('[backup]', e instanceof Error ? e.message : e);
     }
     ratesTick().catch((e) => console.error('[rates]', e instanceof Error ? e.message : e));
+    payMethodsTick().catch((e) => console.error('[ways to pay]', e instanceof Error ? e.message : e));
     githubTick().catch((e) => console.error('[github]', e instanceof Error ? e.message : e));
     resumeBatches().catch((e) => console.error('[company orders]', e instanceof Error ? e.message : e));
     dailyReportTick().catch((e) => console.error('[daily report]', e instanceof Error ? e.message : e));

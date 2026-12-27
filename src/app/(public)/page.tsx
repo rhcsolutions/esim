@@ -1,93 +1,43 @@
 import type { Metadata } from 'next';
+import { permanentRedirect } from 'next/navigation';
 import EsimRegister from '@/components/EsimRegister';
-import StoreBrowse, { type Place } from '@/components/StoreBrowse';
-import { BusinessForm, BuyForm, type Plan } from '@/components/StoreForm';
-import { currentCustomer } from '@/lib/customers';
-import { dataSize, hasFlag, placeNamer } from '@/lib/destinations';
-import { COUNTRY_CODES, GLOBAL_DESTINATION, POPULAR, REGIONS } from '@/lib/firsty/countries';
-import { money } from '@/lib/firsty/money';
-import { offersIn, payWays, type PublicOffer } from '@/lib/firsty/payments';
-import { getLocale, getTranslator } from '@/lib/i18n';
-import { getSecret } from '@/lib/settings';
-import { businessOffer, getCurrency } from '@/lib/store-settings';
+import PayLogos from '@/components/PayLogos';
+import StoreBrowse from '@/components/StoreBrowse';
+import { BusinessForm } from '@/components/StoreForm';
+import StoreQuestions from '@/components/StoreQuestions';
+import { payLogosFor } from '@/lib/firsty/payments';
+import { getLocale, getPathIn, getTranslator, getUrlLang } from '@/lib/i18n';
+import { jsonLd, ORGANIZATION, storeMetadata } from '@/lib/seo';
+import { getSecret, publicUrl } from '@/lib/settings';
+import { businessOffer, getCurrency, storeCurrencies } from '@/lib/store-settings';
+import { storefront } from '@/lib/storefront';
 
 /**
- * The store. `/` lists the destinations with their lowest price, `/?to=FR` the
- * plans for one of them with the form that buys. While no way to pay is
- * switched on, the same form sends a request instead. Below: the business
- * offer, and gift codes and open requests. Its strings are listed in
+ * The store's front page: the destinations with their lowest price, the
+ * business offer, gift codes and open requests, and questions people ask. The
+ * plans of one destination are on /esim/<name>. Its strings are listed in
  * i18n/strings.json.
  */
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = {
-  title: 'Travel eSIM store | RHC Solutions',
-  description: 'Mobile data for your trip. Choose a destination and your eSIM arrives by email, ready to install.',
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getLocale();
+  const t = await getTranslator(locale);
+  return storeMetadata({ path: '/', urlLang: await getUrlLang(), locale, title: t('Travel eSIM: mobile data abroad without roaming charges'), description: t('Prepaid eSIM data plans for your trip. Delivered by email, installed with a tap or a QR code. Keep your own number.'), keywords: t('travel eSIM, eSIM for travel, buy eSIM online, prepaid data plan, mobile internet abroad, no roaming charges, holiday, business trip, private internet, instead of public Wi-Fi') });
+}
 
 const one = (v: string | string[] | undefined) => String((Array.isArray(v) ? v[0] : v) || '');
-const size = (o: PublicOffer) => dataSize(o.megabytes) || o.name;
 
 export default async function StorePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
   const code = one(sp.code).toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 24);
   const locale = await getLocale();
   const t = await getTranslator(locale);
-  const currency = await getCurrency();
   const siteKey = getSecret('TURNSTILE_SITE_KEY');
-  const me = await currentCustomer();
-  let offers: PublicOffer[] = [];
-  let ways: string[] = [];
-  try {
-    offers = offersIn(currency); // cheapest first
-    ways = payWays();
-  } catch (e) {
-    console.error('[store]', e instanceof Error ? e.message : e);
-  }
-
-  // Everything is named here: the server and the browser name some countries differently.
-  const english = new Intl.DisplayNames(['en'], { type: 'region' });
-  const nameOf = placeNamer(locale, t);
-  const price = (amount: number) => money(amount, currency, locale);
-  const valid = (days: number) => (days ? t('Valid for {days} days').replace('{days}', String(days)) : '');
-
-  const lowest = new Map<string, number>();
-  for (const o of offers) if (!lowest.has(o.destination)) lowest.set(o.destination, o.amount);
-  const places: Place[] = [...lowest].map(([c, amount]) => ({
-    code: c,
-    kind: c === GLOBAL_DESTINATION ? 'global' as const : REGIONS[c] ? 'region' as const : 'country' as const,
-    name: nameOf(c),
-    also: COUNTRY_CODES.includes(c) ? english.of(c) || '' : REGIONS[c] || '',
-    from: t('from {price}').replace('{price}', price(amount)),
-    popular: POPULAR.includes(c),
-    flag: hasFlag(c),
-  })).sort((a, b) => a.name.localeCompare(b.name, locale));
-
-  const to = one(sp.to);
-  const place = places.find((p) => p.code === to);
-  if (place) {
-    const mine = offers.filter((o) => o.destination === place.code);
-    const plans: Plan[] = mine.map((o) => ({ id: o.id, size: size(o), valid: valid(o.days), price: price(o.amount), amount: o.amount }));
-    const covered = [...new Set(mine.flatMap((o) => o.coverage))];
-    return (
-      <section className="rh-phero rh-gridbg">
-        <div className="rh-wrap rh-place">
-          <p><a href="/">{t('All destinations')}</a></p>
-          <h1>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            {place.flag && <img src={`/flags/${place.code}.svg`} alt="" width={60} height={40} />}
-            {place.name}
-          </h1>
-          <BuyForm key={place.code} plans={plans} ways={ways} currency={currency} destination={place.kind === 'country' ? place.code : GLOBAL_DESTINATION} siteKey={siteKey} me={me ? { name: me.name, email: me.email } : undefined} />
-          {covered.length > 1 && (
-            <details className="rh-covered"><summary>{t('Countries covered')} ({covered.length})</summary><p>{covered.map(nameOf).sort((a, b) => a.localeCompare(b, locale)).join(', ')}</p></details>
-          )}
-          <p className="rh-esim-fine">{t('Your phone must support eSIM and must not be locked to a network.')}</p>
-        </div>
-      </section>
-    );
-  }
+  const { places, ways } = storefront(await getCurrency(), locale, t, await getPathIn());
+  const old = places.find((p) => p.code === one(sp.to)); // links from before each destination had its own address
+  if (old) permanentRedirect(old.href);
+  const logos = payLogosFor(storeCurrencies(), ways);
 
   const business = businessOffer();
   const gift = (
@@ -101,6 +51,7 @@ export default async function StorePage({ searchParams }: { searchParams: Promis
 
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd({ '@context': 'https://schema.org', '@graph': [ORGANIZATION(), { '@type': 'WebSite', name: 'RHC Solutions eSIM', url: publicUrl(), inLanguage: locale, publisher: { '@id': `${publicUrl()}/#org` } }] })} />
       {/* Someone who arrives with a code came to use it. */}
       {code && gift}
       <section className="rh-phero rh-gridbg">
@@ -135,6 +86,18 @@ export default async function StorePage({ searchParams }: { searchParams: Promis
           <p className="rh-esim-fine">{t('Your phone must support eSIM and must not be locked to a network.')}</p>
         </div>
       </section>
+
+      {logos.length > 0 && (
+        <section className="rh-band">
+          <div className="rh-wrap">
+            <h2>{t('Ways to pay')}</h2>
+            <PayLogos methods={logos} label={t('Ways to pay')} />
+            <p className="rh-esim-fine">{t('Which ones you can use depends on your country and currency.')}</p>
+          </div>
+        </section>
+      )}
+
+      <StoreQuestions t={t} />
     </>
   );
 }
