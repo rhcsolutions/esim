@@ -6,6 +6,10 @@ export async function register() {
   const g = globalThis as unknown as { __esimClock?: ReturnType<typeof setInterval> };
   if (g.__esimClock) return;
   const { dailyReportTick } = await import('@/lib/firsty/report');
+  const { ratesTick } = await import('@/lib/store-settings');
+  const { resumeBatches } = await import('@/lib/firsty/payments');
+  const { githubTick, markRunning } = await import('@/lib/github');
+  markRunning();
   const { backupDaily } = await import('@/lib/db');
   const tick = () => {
     try {
@@ -13,8 +17,12 @@ export async function register() {
     } catch (e) {
       console.error('[backup]', e instanceof Error ? e.message : e);
     }
+    ratesTick().catch((e) => console.error('[rates]', e instanceof Error ? e.message : e));
+    githubTick().catch((e) => console.error('[github]', e instanceof Error ? e.message : e));
+    resumeBatches().catch((e) => console.error('[company orders]', e instanceof Error ? e.message : e));
     dailyReportTick().catch((e) => console.error('[daily report]', e instanceof Error ? e.message : e));
   };
   g.__esimClock = setInterval(tick, 60_000);
   g.__esimClock.unref?.();
+  tick(); // the exchange rates are needed right away
 }

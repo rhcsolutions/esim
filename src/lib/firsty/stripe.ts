@@ -91,6 +91,10 @@ export function createStripe(deps: StripeDeps) {
       email: string;
       successUrl: string;
       cancelUrl: string;
+      quantity?: number;
+      locale?: string;
+      /** Stripe also makes an invoice for the payment. */
+      invoice?: boolean;
       metadata: Record<string, string>;
     }): Promise<{ id: string; url: string }> {
       const data = await call(
@@ -102,11 +106,13 @@ export function createStripe(deps: StripeDeps) {
           cancel_url: input.cancelUrl,
           client_reference_id: input.reference,
           customer_email: input.email,
+          locale: input.locale || 'auto',
+          ...(input.invoice ? { invoice_creation: { enabled: true } } : {}),
           metadata: input.metadata,
           payment_intent_data: { metadata: input.metadata, description: input.name },
           line_items: [
             {
-              quantity: 1,
+              quantity: input.quantity || 1,
               price_data: { currency: input.currency, unit_amount: input.amount, product_data: { name: input.name, ...(input.description ? { description: input.description } : {}) } },
             },
           ],
@@ -115,6 +121,11 @@ export function createStripe(deps: StripeDeps) {
       );
       if (!data?.id || !data?.url) throw new StripeError(0, 'bad_response', 'Stripe answered without a checkout page.');
       return { id: String(data.id), url: String(data.url) };
+    },
+
+    /** Give a payment back, whole or in part. The same key never refunds twice. */
+    async refund(paymentIntent: string, amount: number, key: string): Promise<void> {
+      await call('POST', '/refunds', { payment_intent: paymentIntent, amount, reason: 'requested_by_customer' }, key);
     },
 
     async listEndpoints(): Promise<{ id: string; url: string; status: string }[]> {

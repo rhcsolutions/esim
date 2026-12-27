@@ -3,44 +3,51 @@
 import { useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import type { IconType } from 'react-icons';
-import { FaBars, FaBell, FaCog, FaCreditCard, FaEnvelope, FaGift, FaInbox, FaKey, FaListUl, FaMobileAlt, FaPlus, FaShieldAlt, FaSignOutAlt, FaSimCard, FaTimes, FaUserShield } from 'react-icons/fa';
+import { FaBars, FaBell, FaCog, FaCreditCard, FaEnvelope, FaGift, FaInbox, FaBuilding, FaCode, FaGlobe, FaKey, FaListUl, FaMobileAlt, FaPlus, FaStore, FaTelegramPlane, FaUsers, FaWallet, FaShieldAlt, FaSignOutAlt, FaSimCard, FaTimes, FaUserShield } from 'react-icons/fa';
 
 type Item = { href: string; label: string; icon: IconType };
 
-const SETTINGS_ICONS: Record<string, IconType> = { firsty: FaSimCard, stripe: FaCreditCard, email: FaEnvelope, alerts: FaBell, turnstile: FaShieldAlt };
+const SETTINGS_ICONS: Record<string, IconType> = { firsty: FaSimCard, store: FaStore, stripe: FaCreditCard, revolut: FaWallet, email: FaEnvelope, telegram: FaTelegramPlane, turnstile: FaShieldAlt, github: FaCode };
 
 // Each part of a page is a link to its id on that page.
-const menu = (settings: { id: string; title: string }[]): { title: string; items: Item[] }[] => [
-  {
-    title: 'eSIMs',
-    items: [
-      { href: '/admin', label: 'Overview', icon: FaSimCard },
-      { href: '/admin#firsty-alerts', label: 'Alerts', icon: FaBell },
-      { href: '/admin#firsty-requests', label: 'Requests', icon: FaInbox },
-      { href: '/admin#firsty-gifts', label: 'Gift codes', icon: FaGift },
-      { href: '/admin#firsty-payments', label: 'Card payment', icon: FaCreditCard },
-      { href: '/admin#firsty-order', label: 'Order an eSIM', icon: FaPlus },
-      { href: '/admin#firsty-orders', label: 'Orders', icon: FaListUl },
-    ],
-  },
-  {
-    title: 'Settings',
-    items: [
-      { href: '/admin/settings', label: 'All settings', icon: FaCog },
-      ...settings.map((g) => ({ href: `/admin/settings#${g.id}`, label: g.title, icon: SETTINGS_ICONS[g.id] || FaCog })),
-    ],
-  },
+type Role = 'super' | 'operator' | 'manager';
+const ESIMS: { title: string; items: Item[] } = {
+  title: 'eSIMs',
+  items: [
+    { href: '/admin', label: 'Overview', icon: FaSimCard },
+    { href: '/admin#firsty-alerts', label: 'Alerts', icon: FaBell },
+    { href: '/admin#firsty-requests', label: 'Requests', icon: FaInbox },
+    { href: '/admin#firsty-gifts', label: 'Gift codes', icon: FaGift },
+    { href: '/admin#firsty-payments', label: 'Payments and prices', icon: FaCreditCard },
+    { href: '/admin#firsty-order', label: 'Order an eSIM', icon: FaPlus },
+    { href: '/admin#firsty-orders', label: 'Orders', icon: FaListUl },
+  ],
+};
+const COMPANY: { title: string; items: Item[] } = {
+  title: 'Company',
+  items: [
+    { href: '/admin/company', label: 'Order eSIMs', icon: FaPlus },
+    { href: '/admin/company#orders', label: 'Orders', icon: FaListUl },
+  ],
+};
+const menu = (role: Role, settings: { id: string; title: string }[]): { title: string; items: Item[] }[] => [
+  role === 'manager' ? COMPANY : ESIMS,
+  ...(role === 'super'
+    ? [{ title: 'Settings', items: [{ href: '/admin/settings', label: 'All settings', icon: FaCog }, ...settings.map((g) => ({ href: `/admin/settings#${g.id}`, label: g.title, icon: SETTINGS_ICONS[g.id] || FaCog }))] }]
+    : []),
   {
     title: 'Account',
     items: [
-      { href: '/admin/account', label: 'Account', icon: FaUserShield },
+      { href: '/admin/account', label: 'Personal information', icon: FaUserShield },
       { href: '/admin/account#password', label: 'Password', icon: FaKey },
       { href: '/admin/account#two-step', label: 'Two-step sign-in', icon: FaMobileAlt },
+      { href: '/admin/account#preferences', label: 'Language and currency', icon: FaGlobe },
+      ...(role === 'super' ? [{ href: '/admin/account#people', label: 'People', icon: FaUsers }, { href: '/admin/account#companies', label: 'Companies', icon: FaBuilding }] : []),
     ],
   },
 ];
 
-export default function AdminShell({ email, settings, startCollapsed, children }: { email: string; settings: { id: string; title: string }[]; startCollapsed: boolean; children: React.ReactNode }) {
+export default function AdminShell({ email, role, roleName, home, settings, startCollapsed, children }: { email: string; role: Role; roleName: string; home: string; settings: { id: string; title: string }[]; startCollapsed: boolean; children: React.ReactNode }) {
   const path = usePathname();
   const [collapsed, setCollapsed] = useState(startCollapsed); // wide screens: icons only
   const [open, setOpen] = useState(false); // small screens: the menu slides in
@@ -100,7 +107,7 @@ export default function AdminShell({ email, settings, startCollapsed, children }
     window.location.href = '/admin/login';
   };
 
-  const groups = menu(settings);
+  const groups = menu(role, settings);
   const here = path + hash;
   const current = groups.some((g) => g.items.some((i) => i.href === here)) ? here : path;
 
@@ -113,13 +120,13 @@ export default function AdminShell({ email, settings, startCollapsed, children }
         <button type="button" ref={openerRef} className="adm-toggle adm-narrow" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls="adm-nav" aria-label={open ? 'Close the menu' : 'Open the menu'}>
           {open ? <FaTimes aria-hidden /> : <FaBars aria-hidden />}
         </button>
-        <a className="adm-brand" href="/admin">
+        <a className="adm-brand" href={home}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/logo.png" alt="" width={26} height={26} />
           <span>eSIM admin</span>
         </a>
         <span className="adm-grow" />
-        <span className="hidden text-sm text-text-muted sm:inline rh-ltr">{email}</span>
+        <a className="adm-who" href="/admin/account" title="Your account"><span className="rh-ltr">{email}</span><small>{roleName}</small></a>
         <button type="button" onClick={signOut}>
           <FaSignOutAlt aria-hidden /> Sign out
         </button>

@@ -5,8 +5,9 @@
 import fs from 'fs';
 import path from 'path';
 import { cookies, headers } from 'next/headers';
+import { LANGUAGES } from './languages';
 
-export const LOCALES = ['en', 'bg', 'hr', 'cs', 'da', 'nl', 'et', 'fi', 'fr', 'de', 'el', 'hu', 'ga', 'it', 'lv', 'lt', 'mt', 'pl', 'pt', 'ro', 'sk', 'sl', 'es', 'sv', 'no', 'he', 'uk', 'ru', 'be'];
+export const LOCALES = Object.keys(LANGUAGES);
 const RTL = new Set(['he']);
 export const LOCALE_COOKIE = 'NEXT_LOCALE';
 

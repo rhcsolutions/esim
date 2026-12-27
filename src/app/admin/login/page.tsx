@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
-import { adminCount, currentAdmin } from '@/lib/auth';
+import { adminCount, currentAdmin, homeOf } from '@/lib/auth';
+import { getSecret } from '@/lib/settings';
+import { signInCheckOn } from '@/lib/turnstile';
 import { moveOpen } from '@/lib/main-site';
 import LoginForm from './LoginForm';
 
@@ -8,7 +10,8 @@ export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Sign in | eSIM admin' };
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ from?: string }> }) {
-  if (await currentAdmin()) redirect('/admin');
+  const me = await currentAdmin();
+  if (me) redirect(homeOf(me));
   const fromMain = (await searchParams).from === 'main';
   const none = adminCount() === 0;
   return (
@@ -29,7 +32,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             <p>Nobody can sign in here yet. This app is set up from the admin of rhcsolutions.com: open its eSIMs page and press “Move to esim.heimman.com”.</p>
           </div>
         ) : (
-          <LoginForm />
+          <LoginForm siteKey={signInCheckOn() ? getSecret('TURNSTILE_SITE_KEY') : ''} />
         )}
       </main>
     </div>

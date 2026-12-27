@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
-import { adminOf } from '@/lib/auth';
+import { superOf } from '@/lib/auth';
 import { alertsStatus } from '@/lib/firsty/alerts';
-import { paymentsStatus } from '@/lib/firsty/payments';
+import { paymentsStatus, revolutStatus } from '@/lib/firsty/payments';
+import { signInCheckOn } from '@/lib/turnstile';
 import { deleteSecret, getSecret, setSecrets } from '@/lib/settings';
 import { SETTING_FIELDS, SETTING_GROUPS } from '@/lib/settings-fields';
 
@@ -9,8 +10,8 @@ import { SETTING_FIELDS, SETTING_GROUPS } from '@/lib/settings-fields';
  * The app's settings, for /admin/settings.
  *   GET   every field: its value, or for a secret only whether it is filled in
  *   POST  { values: { KEY: 'value' } }  save the fields given ('' clears one)
- * A secret is never sent back. The Firsty account and the Stripe key cannot be
- * changed while alerts or card payment are registered with them.
+ * A secret is never sent back. The Firsty account and the Stripe and Revolut keys
+ * cannot be changed while alerts or payments are registered with them.
  */
 export const dynamic = 'force-dynamic';
 
@@ -20,7 +21,9 @@ function view() {
   return {
     groups: SETTING_GROUPS.map((g) => ({
       id: g.id,
+      section: g.section,
       title: g.title,
+      test: g.test || '',
       about: g.about,
       fields: g.fields.map((f) => {
         const value = getSecret(f.key);
@@ -31,12 +34,12 @@ function view() {
 }
 
 export async function GET(request: Request) {
-  if (!adminOf(request)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers: NO_STORE });
+  if (!superOf(request)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers: NO_STORE });
   return NextResponse.json(view(), { headers: NO_STORE });
 }
 
 export async function POST(request: Request) {
-  if (!adminOf(request)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers: NO_STORE });
+  if (!superOf(request)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers: NO_STORE });
   let body: any = {};
   try {
     body = await request.json();
@@ -65,9 +68,15 @@ export async function POST(request: Request) {
     for (const k of touched.filter((k) => k.startsWith('FIRSTY_'))) errors[k] = 'Turn off alerts on the eSIMs page first: they are registered with this Firsty account.';
   }
   if (touched.includes('STRIPE_SECRET_KEY') && paymentsStatus().receiving) errors.STRIPE_SECRET_KEY = 'Turn off card payment on the eSIMs page first: it is registered with this Stripe key.';
+  if (touched.some((k) => k.startsWith('REVOLUT_')) && revolutStatus().receiving) {
+    for (const k of touched.filter((k) => k.startsWith('REVOLUT_'))) errors[k] = 'Turn off Revolut on the eSIMs page first: it is registered with this key.';
+  }
   if (Object.keys(errors).length) return NextResponse.json({ ok: false, error: 'Some fields need another look. Nothing was saved.', errors, ...view() }, { status: 400, headers: NO_STORE });
 
+  // A wrong Turnstile key would block the sign-in form, so the check there waits for the owner to try the new keys.
+  const paused = signInCheckOn() && (touched.includes('TURNSTILE_SITE_KEY') || touched.includes('TURNSTILE_SECRET_KEY'));
+  if (paused) save.TURNSTILE_SIGNIN = 'off';
   setSecrets(save);
   for (const k of clear) deleteSecret(k);
-  return NextResponse.json({ ok: true, saved: touched.length, ...view() }, { headers: NO_STORE });
+  return NextResponse.json({ ok: true, saved: touched.length, message: paused ? 'Saved. The Turnstile check on the admin sign-in is off until you turn it on again.' : 'Saved.', ...view() }, { headers: NO_STORE });
 }

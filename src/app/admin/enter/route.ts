@@ -19,7 +19,7 @@ export async function GET(request: Request) {
   if (!opened.ok) return NextResponse.redirect(`${base}/admin/login?from=main&why=${opened.status}`, { status: 303, headers: { 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } });
   let admin;
   try {
-    admin = createAdmin(String(opened.body.email || ''), String(opened.body.name || ''));
+    admin = createAdmin(String(opened.body.email || ''), String(opened.body.name || ''), 'super');
   } catch {
     return NextResponse.redirect(`${base}/admin/login?from=main&why=400`, { status: 303, headers: { 'Cache-Control': 'no-store' } });
   }

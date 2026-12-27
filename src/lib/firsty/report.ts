@@ -6,7 +6,7 @@ import { EVENTS } from './alerts';
 import { money } from './money';
 import { alertOwner, ownerChannels, siteUrl } from './notify';
 
-const SOURCE: Record<string, string> = { admin: 'ordered in the admin', gift: 'gift code', request: 'approved request', paid: 'card payment' };
+const SOURCE: Record<string, string> = { admin: 'ordered in the admin', gift: 'gift code', request: 'approved request', paid: 'paid in the store', company: 'company order' };
 
 /** Tell the owner how an order went: placed, half placed, refused or unanswered. */
 export async function announceOrder(order: FirstyOrder): Promise<void> {

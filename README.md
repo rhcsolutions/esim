@@ -1,6 +1,6 @@
 # esim.heimman.com
 
-Travel eSIMs for RHC Solutions customers: the public page, the private install and payment pages, and the admin that orders eSIMs from Firsty, sells them by card through Stripe, and reports to the owner.
+Travel eSIMs for RHC Solutions customers: the store (28 languages besides English, 14 currencies), the private install and payment pages, a page where a company's manager buys eSIMs for its workers, and the admin that orders eSIMs from Firsty, sells them through Stripe and Revolut, and reports to the owner by email and Telegram.
 
 It took over the eSIM pages that used to live on rhcsolutions.com.
 
@@ -11,9 +11,10 @@ It took over the eSIM pages that used to live on rhcsolutions.com.
 | `/` | Public page: use a gift code, ask for an eSIM, or buy one by card |
 | `/i/<token>` | A customer's private install page (QR code, install links) |
 | `/paid/<token>` | Where a buyer waits after paying |
-| `/admin` | eSIMs: orders, gift codes, requests, price list, alerts, card payment |
-| `/admin/settings` | The Firsty, Stripe, email, alert and form-protection settings |
-| `/admin/account` | Your password and two-step sign-in |
+| `/admin` | eSIMs: orders, gift codes, requests, alerts, payments (Stripe, Revolut, refunds), rate card and price list |
+| `/admin/settings` | Selling (Firsty, store, Stripe, Revolut), messages (email, Telegram), protection and development (Turnstile, GitHub), each with a test button. Super admins only |
+| `/admin/account` | Your profile, password, two-step sign-in, language and currency, devices. For super admins also people and companies |
+| `/admin/company` | For a company's manager: one order for many workers, by card, Revolut or on account |
 | `/healthz` | `{"state":"preparing"｜"ready"｜"failed"}`, for checking a deploy |
 
 ## Running it
@@ -44,11 +45,12 @@ There are no `.env` files. Settings are edited on `/admin/settings`; secrets are
 1. Deploy this repository to the site. `/healthz` should say `ready`.
 2. In the admin of rhcsolutions.com, open the eSIMs page and press **Move**. It sends this app its settings and records in one signed message, and the old pages start forwarding here.
 3. Press **Open the eSIM admin** there. You arrive signed in on the Account page: set a password, turn on two-step sign-in, then press **Finish the move**. From then on this app accepts nothing from rhcsolutions.com.
-4. Turn on alerts and card payment on `/admin` when you want them: each registers this address with Firsty or Stripe.
+4. Turn on alerts, Stripe and Revolut on `/admin` when you want them: each registers this address with that service.
+5. Paste Firsty's rate card on `/admin` under Payments and prices, set the multiplier, and press **Price all plans**. While no way to pay is on, the store shows prices and takes requests.
 
 The form on the public page is protected by Cloudflare Turnstile. The widget's hostname list in Cloudflare has to include this address, or the form's button never switches on.
 
 ## Safety rules for anyone working on this
 
-- With live Firsty and Stripe settings, every order is a real eSIM paid from the Firsty balance and every checkout a real charge. Test only with made-up settings and stand-ins for Firsty, Stripe, Brevo and Telegram.
+- With live Firsty and Stripe settings, every order is a real eSIM paid from the Firsty balance and every checkout a real charge. Test only with made-up settings and stand-ins for Firsty, Stripe, Revolut, Brevo and Telegram.
 - This repository is public: no secrets, customer data or personal details in it, ever.

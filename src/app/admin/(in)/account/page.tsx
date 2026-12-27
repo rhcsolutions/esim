@@ -2,8 +2,15 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { FaCheckCircle, FaExclamationTriangle } from 'react-icons/fa';
+import { LANGUAGES, remember } from '@/lib/languages';
+import Team from './Team';
 
-interface Me { email: string; name: string; hasPassword: boolean; totpOn: boolean; moveOpen: boolean }
+interface Me {
+  email: string; name: string; role: 'super' | 'operator' | 'manager'; company: string; createdAt: string; hasPassword: boolean; totpOn: boolean; moveOpen: boolean;
+  sessions: { id: string; createdAt: string; ip: string; current: boolean }[]; language: string; currency: string; currencies: string[];
+}
+const ROLE = { super: 'Super admin', operator: 'Operator', manager: 'Company manager' };
+const when = (iso: string) => new Date(iso).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
 type Note = { ok: boolean; text: string } | null;
 
 async function post(body: Record<string, unknown>) {
@@ -14,8 +21,8 @@ async function post(body: Record<string, unknown>) {
 
 const Line = ({ note }: { note: Note }) => (note ? <p role="status" className={`text-sm ${note.ok ? 'text-emerald-300' : 'text-red-300'}`}>{note.text}</p> : null);
 
-// Your own sign-in: password, two-step sign-in and, during the move from
-// rhcsolutions.com, the button that closes the door behind it.
+// Your own profile: name, password, two-step sign-in, language and currency, and
+// the devices signed in. A super admin also manages people and companies here.
 export default function AccountPage() {
   const [me, setMe] = useState<Me | null>(null);
   const [busy, setBusy] = useState('');
@@ -31,11 +38,17 @@ export default function AccountPage() {
   const [totpNote, setTotpNote] = useState<Note>(null);
 
   const [moveNote, setMoveNote] = useState<Note>(null);
+  const [name, setName] = useState('');
+  const [nameNote, setNameNote] = useState<Note>(null);
+  const [prefNote, setPrefNote] = useState<Note>(null);
+  const [devNote, setDevNote] = useState<Note>(null);
 
   const load = useCallback(async () => {
     const res = await fetch('/api/admin/account', { cache: 'no-store' }).catch(() => null);
     if (!res || res.status === 401) { window.location.href = '/admin/login'; return; }
-    setMe(await res.json());
+    const mine: Me = await res.json();
+    setMe(mine);
+    setName(mine.name);
   }, []);
   useEffect(() => { load(); }, [load]);
 
@@ -49,6 +62,29 @@ export default function AccountPage() {
     setPwNote({ ok: r.ok, text: r.ok ? r.data.message : r.data.error || 'Not saved.' });
     if (r.ok) { setCurrent(''); setNext(''); setAgain(''); await load(); }
     setBusy('');
+  };
+
+  const saveName = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy('name');
+    const r = await post({ action: 'name', name });
+    setNameNote({ ok: r.ok, text: r.ok ? r.data.message : r.data.error || 'Not saved.' });
+    if (r.ok) await load();
+    setBusy('');
+  };
+
+  const signOutOthers = async () => {
+    setBusy('devices');
+    const r = await post({ action: 'sign-out-others' });
+    setDevNote({ ok: r.ok, text: r.ok ? r.data.message : r.data.error || 'That did not work.' });
+    if (r.ok) await load();
+    setBusy('');
+  };
+
+  const prefer = (cookie: 'NEXT_LOCALE' | 'NEXT_CURRENCY', value: string) => {
+    remember(cookie, value);
+    setMe({ ...me, ...(cookie === 'NEXT_LOCALE' ? { language: value } : { currency: value }) });
+    setPrefNote({ ok: true, text: 'Saved for this device.' });
   };
 
   const beginTotp = async () => {
@@ -85,6 +121,31 @@ export default function AccountPage() {
         <h1 className="heading-xl">Account</h1>
         <p className="text-sm text-text-secondary">Signed in as <span className="rh-ltr text-text-primary">{me.email}</span>. A session lasts 12 hours.</p>
       </div>
+
+      <section className="card-dark space-y-4" id="profile">
+        <div className="flex items-center gap-4">
+          <span className="adm-avatar" aria-hidden>{(me.name || me.email).trim().charAt(0).toUpperCase()}</span>
+          <div className="min-w-0">
+            <h2 className="heading-md">Personal information</h2>
+            <p className="text-sm text-text-secondary">{ROLE[me.role]}{me.company && `, ${me.company}`}. Member since {new Date(me.createdAt).toLocaleDateString('en-GB', { dateStyle: 'long' })}.</p>
+          </div>
+        </div>
+        <form className="grid items-end gap-4 sm:grid-cols-2" onSubmit={saveName}>
+          <div>
+            <label className="mb-1 block text-sm" htmlFor="acc-name">Name</label>
+            <input id="acc-name" className="input" autoComplete="name" maxLength={120} value={name} onChange={(e) => setName(e.target.value)} />
+          </div>
+          <div>
+            <label className="mb-1 block text-sm" htmlFor="acc-email">Email</label>
+            <input id="acc-email" className="input rh-ltr" value={me.email} readOnly aria-describedby="acc-email-hint" />
+          </div>
+          <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
+            <button className="btn-primary" type="submit" disabled={busy !== '' || !name.trim() || name.trim() === me.name}>{busy === 'name' ? 'Saving…' : 'Save name'}</button>
+            <span id="acc-email-hint" className="text-xs text-text-muted">You sign in with this address, so it cannot be changed here.</span>
+            <Line note={nameNote} />
+          </div>
+        </form>
+      </section>
 
       <section className="card-dark space-y-4" id="password">
         <h2 className="heading-md">{me.hasPassword ? 'Change the password' : 'Set a password'}</h2>
@@ -162,6 +223,41 @@ export default function AccountPage() {
         )}
         <Line note={totpNote} />
       </section>
+
+      <section className="card-dark space-y-4" id="preferences">
+        <div>
+          <h2 className="heading-md">Language and currency</h2>
+          <p className="mt-1 text-sm text-text-secondary">How the store is shown to you on this device. These admin pages are in English.</p>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label className="mb-1 block text-sm" htmlFor="acc-language">Language</label>
+            <select id="acc-language" className="input" value={me.language} onChange={(e) => prefer('NEXT_LOCALE', e.target.value)}>
+              {Object.entries(LANGUAGES).map(([code, n]) => <option key={code} value={code}>{n}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="mb-1 block text-sm" htmlFor="acc-currency">Currency</label>
+            <select id="acc-currency" className="input" value={me.currency} onChange={(e) => prefer('NEXT_CURRENCY', e.target.value)}>
+              {me.currencies.map((c) => <option key={c} value={c}>{c.toUpperCase()}</option>)}
+            </select>
+          </div>
+        </div>
+        <Line note={prefNote} />
+      </section>
+
+      <section className="card-dark space-y-4" id="devices">
+        <h2 className="heading-md">Signed-in devices</h2>
+        <ul className="space-y-2 text-sm">
+          {me.sessions.map((s) => (
+            <li key={s.id} className="flex flex-wrap gap-x-3"><span>Since {when(s.createdAt)}</span>{s.ip && <span className="rh-ltr text-text-muted">{s.ip}</span>}{s.current && <span className="text-emerald-300">This device</span>}</li>
+          ))}
+        </ul>
+        {me.sessions.length > 1 && <button type="button" className="btn-secondary" onClick={signOutOthers} disabled={busy !== ''}>Sign out all other devices</button>}
+        <Line note={devNote} />
+      </section>
+
+      {me.role === 'super' && <Team myEmail={me.email} />}
 
       {me.moveOpen && (
         <section className="card-dark space-y-3">

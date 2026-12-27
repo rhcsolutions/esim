@@ -7,5 +7,37 @@ export const COUNTRY_CODES =
     ' ',
   );
 
+/** Regions a plan covering several countries can be listed under in the store. */
+export const REGIONS: Record<string, string> = {
+  europe: 'Europe',
+  asia: 'Asia',
+  'middle-east': 'Middle East',
+  africa: 'Africa',
+  'north-america': 'North America',
+  'latin-america': 'Latin America',
+  caribbean: 'Caribbean',
+  oceania: 'Oceania',
+};
+
+/** Country names as English price lists write them, next to the ones the platform knows. */
+const ALIASES: Record<string, string> = {
+  'democratic republic of the congo': 'CD', 'republic of the congo': 'CG', 'hong kong': 'HK', macao: 'MO', macau: 'MO', myanmar: 'MM', palestine: 'PS', turkey: 'TR', turkiye: 'TR',
+  'czech republic': 'CZ', 'ivory coast': 'CI', 'saint martin': 'MF', 'saint vincent and grenadines': 'VC', 'bosnia and herzegovina': 'BA', swaziland: 'SZ', 'u.s. virgin islands': 'VI', 'united states of america': 'US', 'saint barthelemy': 'BL',
+};
+const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, 'and').replace(/[’‘]/g, "'").replace(/\bst\.? /g, 'saint ').replace(/\s+/g, ' ').trim();
+let byName: Map<string, string> | null = null;
+/** The code of a country by its English name, or ''. */
+export function countryByName(name: string): string {
+  if (!byName) {
+    const names = new Intl.DisplayNames(['en'], { type: 'region' });
+    byName = new Map(COUNTRY_CODES.map((c) => [plain(names.of(c) || c), c]));
+    for (const [n, c] of Object.entries(ALIASES)) byName.set(n, c);
+  }
+  return byName.get(plain(name)) || '';
+}
+
+/** Shown first in the store. */
+export const POPULAR = 'US GB FR IT ES DE GR TR AE TH JP PT CH NL AT IL CY EG GE ME'.split(' ');
+
 /** Destination value for the plans that cover every country. */
 export const GLOBAL_DESTINATION = 'global';

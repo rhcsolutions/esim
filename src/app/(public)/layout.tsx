@@ -1,5 +1,7 @@
 import LocaleProvider from '@/components/LocaleProvider';
+import StorePrefs from '@/components/StorePrefs';
 import { getLocale, messagesFor } from '@/lib/i18n';
+import { getCurrency, storeCurrencies } from '@/lib/store-settings';
 
 // The frame of the customer pages: RHC Solutions look, with the way back to
 // the main site. No analytics or marketing scripts run here, so there is no
@@ -22,7 +24,11 @@ export default async function PublicLayout({ children }: { children: React.React
               <span>RHC Solutions</span>
               <small>eSIM</small>
             </a>
-            <a className="rh-top-link rh-ltr" href={MAIN}>rhcsolutions.com</a>
+            <nav className="rh-top-nav" aria-label="eSIM">
+              <a className="rh-top-link" href="/#business">{t('For business')}</a>
+              <a className="rh-top-link" href="/#gift">{t('Gift code')}</a>
+            </nav>
+            <StorePrefs locale={locale} currency={await getCurrency()} currencies={storeCurrencies()} labels={{ language: t('Language'), currency: t('Currency') }} />
           </div>
         </header>
         <main id="main">{children}</main>
@@ -30,6 +36,8 @@ export default async function PublicLayout({ children }: { children: React.React
           <div className="rh-wrap">
             <span>© {new Date().getFullYear()} RHC Solutions</span>
             <nav aria-label="RHC Solutions">
+              <a href="/admin/login">{t('Company sign-in')}</a>
+              <a className="rh-ltr" href={MAIN}>rhcsolutions.com</a>
               <a href={`${MAIN}/contact`}>{t('Contact')}</a>
               <a href={`${MAIN}/privacy`}>{t('Privacy Policy')}</a>
               <a href={`${MAIN}/terms`}>{t('Terms of Service')}</a>

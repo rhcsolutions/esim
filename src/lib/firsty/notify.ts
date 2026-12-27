@@ -10,6 +10,8 @@ export function siteUrl(): string {
 
 const TOKEN_RE = /^\d{6,}:[A-Za-z0-9_-]{20,}$/;
 const CHAT_RE = /^-?\d+$|^@[A-Za-z0-9_]{3,}$/;
+/** One chat, or several separated by commas. */
+const chats = () => getSecret('TELEGRAM_CHAT_ID').split(',').map((c) => c.trim()).filter(Boolean);
 
 function escapeHtml(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -60,10 +62,33 @@ async function sendEmail(input: {
   }
 }
 
-async function sendTelegram(text: string): Promise<{ ok: boolean; error: string }> {
+/** To every chat. Fine when at least one got it; the error names what went wrong with the others. */
+export async function sendTelegram(text: string): Promise<{ ok: boolean; error: string }> {
+  const to = chats();
+  if (!to.length) return { ok: false, error: 'Telegram is not set up.' };
+  // Telegram refuses a message over 4096 characters.
+  const sent = await Promise.all(to.map((c) => sendToChat(c, text.length > 4000 ? `${text.slice(0, 4000)}…` : text)));
+  return { ok: sent.some((s) => s.ok), error: sent.map((s) => s.error).filter(Boolean).join(' ') };
+}
+
+/** Chats that wrote to the bot lately, so the owner can pick theirs instead of looking up a number. */
+export async function telegramChats(): Promise<{ id: string; name: string }[]> {
   const token = getSecret('TELEGRAM_BOT_TOKEN').trim();
-  const chatId = getSecret('TELEGRAM_CHAT_ID').trim();
-  if (!token || !chatId) return { ok: false, error: 'Telegram is not set up.' };
+  if (!TOKEN_RE.test(token)) throw new Error('Save the bot token first.');
+  const res = await fetch(`https://api.telegram.org/bot${token}/getUpdates`, { signal: AbortSignal.timeout(15_000) }).catch(() => null);
+  const d: any = await res?.json().catch(() => null);
+  if (!d?.ok) throw new Error(d?.description ? `Telegram said: ${d.description}` : 'Telegram could not be reached.');
+  const found = new Map<string, string>();
+  for (const u of d.result || []) {
+    const c = (u.message || u.channel_post || u.my_chat_member)?.chat;
+    if (c?.id) found.set(String(c.id), String(c.title || [c.first_name, c.last_name].filter(Boolean).join(' ') || c.username || c.id));
+  }
+  return [...found].map(([id, name]) => ({ id, name }));
+}
+
+async function sendToChat(chatId: string, text: string): Promise<{ ok: boolean; error: string }> {
+  const token = getSecret('TELEGRAM_BOT_TOKEN').trim();
+  if (!token) return { ok: false, error: 'Telegram is not set up.' };
   if (!TOKEN_RE.test(token) || !CHAT_RE.test(chatId)) return { ok: false, error: 'The Telegram bot token or chat ID does not look right.' };
   try {
     const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
@@ -85,6 +110,12 @@ async function sendTelegram(text: string): Promise<{ ok: boolean; error: string 
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : 'Telegram could not be reached.' };
   }
+}
+
+/** A test email to the owner, for the button in Settings. */
+export async function testEmail(): Promise<{ ok: boolean; error: string }> {
+  if (!ownerEmail()) return { ok: false, error: 'Fill in and save your email under Alerts first.' };
+  return sendEmail({ to: [{ email: ownerEmail() }], subject: 'eSIM: test message', html: '<p>Email from the eSIM store works.</p>' });
 }
 
 /** Tell the owner about something that happened to an eSIM. Never throws. */

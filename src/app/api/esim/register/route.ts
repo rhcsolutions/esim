@@ -1,7 +1,7 @@
 import { NextResponse, after } from 'next/server';
 import { getClientIp } from '@/lib/client-ip';
 import { verifyTurnstileToken } from '@/lib/turnstile';
-import { redeemGift, requestEsim } from '@/lib/firsty/register';
+import { redeemGift, requestBusiness, requestEsim } from '@/lib/firsty/register';
 import { announceOrder } from '@/lib/firsty/report';
 import { startPurchase } from '@/lib/firsty/payments';
 
@@ -9,7 +9,8 @@ import { startPurchase } from '@/lib/firsty/payments';
  * The public eSIM page posts here.
  *   { kind: 'gift', name, email, code, turnstileToken }                 use a gift code: the eSIM is ordered and emailed
  *   { kind: 'request', name, email, destination, message, turnstileToken }  ask for an eSIM: nothing is ordered until the owner approves
- *   { kind: 'buy', name, email, offerId, turnstileToken }                    pay by card: answers with Stripe's checkout page
+ *   { kind: 'buy', name, email, offerId, provider, currency, amount, turnstileToken }  pay: answers with the provider's payment page
+ *   { kind: 'business', company, name, email, quantity, message, turnstileToken }       a company asks for an offer
  * Turnstile is required (fail closed). Limits per address are in src/lib/firsty/register.ts.
  */
 export const dynamic = 'force-dynamic';
@@ -38,6 +39,10 @@ export async function POST(request: Request) {
     if (body?.kind === 'buy') {
       // Card payment: only the checkout is opened here. The eSIM is ordered when Stripe confirms the payment.
       const { status, ...rest } = await startPurchase(body, ip);
+      return answer(status, rest);
+    }
+    if (body?.kind === 'business') {
+      const { status, ...rest } = await requestBusiness(body, ip);
       return answer(status, rest);
     }
     const result = body?.kind === 'request' ? await requestEsim(body, ip) : await redeemGift(body, ip);

@@ -8,8 +8,9 @@ A standalone Next.js app (App Router, React 19, TypeScript 7, Tailwind 4) that s
 
 ## Hard rules
 
-- **Never order, charge or register anything against live Firsty or Stripe while testing.** With live settings every eSIM order is real and paid, and every checkout a real charge. Test on a private copy (`ESIM_DATA_DIR` pointing at a scratch folder) with made-up settings and a stand-in that answers Firsty, Stripe, Brevo and Telegram. A Firsty test account holds 25 eSIMs in all: never order in a loop or a test suite.
+- **Never order, charge or register anything against live Firsty or Stripe while testing.** With live settings every eSIM order is real and paid, and every checkout a real charge. Test on a private copy (`ESIM_DATA_DIR` pointing at a scratch folder) with made-up settings and a stand-in that answers Firsty, Stripe, Revolut, Brevo and Telegram. A Firsty test account holds 25 eSIMs in all: never order in a loop or a test suite.
 - **No `.env` files.** Every setting and secret is a row in the `settings` table of `data/esim.db`, read with `getSecret()` (`src/lib/settings.ts`) and edited on `/admin/settings` (`src/lib/settings-fields.ts` is the one list of editable fields). Secret fields are text inputs masked with `.adm-secret-mask`, never `type="password"` (browsers would autofill them), and are never sent back to the page.
+- **Cost prices and the price multiplier stay in the database** (`rate_card` table, `PRICE_MULTIPLIER`). This repository is public: never write them in code, tests, docs or a commit message.
 - **npm only**, one `package-lock.json`. The build-time packages (TypeScript, Tailwind) are in `dependencies` on purpose: the server installs and builds by itself, whatever mode npm runs in.
 - **`app.js` stays a CommonJS loader and `ecosystem.config.js` is the server's**: pm2 runs `app.js`, which starts `server.mjs`. Don't add `"type": "module"` to package.json (it breaks the pm2 config file).
 - **Edits on the server are committed and pushed to the public repository by themselves** (`scripts/auto-sync.sh`, pm2 process `esim-sync`, every 15 minutes). Keep scratch files out of this folder.
@@ -22,10 +23,13 @@ A standalone Next.js app (App Router, React 19, TypeScript 7, Tailwind 4) that s
 | Start-up: install, build, serve, `/healthz` | `app.js`, `server.mjs` |
 | Database (node:sqlite), daily copy | `src/lib/db.ts` |
 | Settings | `src/lib/settings.ts`, `src/lib/settings-fields.ts` |
-| Admin sign-in: accounts, sessions, throttling | `src/lib/auth.ts`, `src/lib/totp.ts` |
+| Accounts, roles, companies, invitations, sessions, throttling | `src/lib/auth.ts`, `src/lib/totp.ts` |
 | The move from rhcsolutions.com | `src/lib/main-site.ts`, `src/app/api/setup/*`, `src/app/admin/enter` |
 | Firsty, orders, gift codes, payments, alerts, report | `src/lib/firsty/*` |
-| Public pages | `src/app/(public)/*`, `src/components/EsimRegister.tsx` |
+| Currencies, exchange rates, business offer | `src/lib/fx.ts`, `src/lib/store-settings.ts` |
+| Rate card and pricing the catalogue | `src/lib/firsty/rate-card*.ts`, `priceCatalogue()` in `payments.ts` |
+| Version and checks on GitHub | `src/lib/github.ts` |
+| Store and public pages | `src/app/(public)/*`, `src/components/Store*.tsx`, `src/components/EsimRegister.tsx` |
 | Admin screens | `src/app/admin/(in)/*` (signed-in only), `src/app/admin/login` |
 | Admin frame and left menu (links to each part by id) | `src/app/admin/(in)/AdminShell.tsx` |
 | Endpoints | `src/app/api/*` |
@@ -39,8 +43,12 @@ A standalone Next.js app (App Router, React 19, TypeScript 7, Tailwind 4) that s
 - **Admin endpoints check the session themselves** with `adminOf(request)` / `adminEmail(request)`; there is no middleware. `adminOf` also refuses a changing request that comes from another site.
 - **Sign-in gives the same answer for every wrong detail**, and throttles: 5 wrong tries per account, 20 per address, 15 minutes. Passwords are scrypt hashes; a two-step code works once.
 - **The move is one-way.** Until the owner presses "Finish the move" on `/admin/account`, the app accepts an import and one-time entry links signed by rhcsolutions.com (its public key is read from that site; nothing is typed). Afterwards `openEnvelope()` refuses everything, for good. Webhook signing secrets are never moved: alerts and card payment are registered again from this app.
-- **Orders keep their idempotency keys**, a payment orders exactly one eSIM, and the activation code is never stored: it is read from Firsty for each view of an install page.
-- **Firsty has no API for prices, the balance or invoices.** Prices are the owner's own list; money in the daily report is from our own records.
+- **Three roles** (`src/lib/auth.ts`): `super` (everything), `operator` (orders, requests, gift codes), `manager` (one company's page only). Endpoints use `superOf`, `adminOf`/`adminEmail` or `managerOf`; `accountOf` lets anyone signed in through and is only for a person's own account. A manager's company comes from the session, never from the request.
+- **The customer pays what the page showed.** The browser sends the price it displayed, the server works it out again, and a difference is answered 409. Prices are listed in one currency and converted with the ECB's rates; rates older than 10 days are not used.
+- **A Revolut delivery is only a hint**: the order is read from Revolut before anything is believed.
+- **Changing a Turnstile key turns the check on the admin sign-in off**, so a wrong key cannot lock the owner out.
+- **Orders keep their idempotency keys**, a purchase orders exactly one eSIM (a company order is a batch: one payment, one purchase per worker), and the activation code is never stored: it is read from Firsty for each view of an install page.
+- **Firsty has no API for prices, the balance or invoices.** Its rate card is pasted by the owner, and prices are the owner's own list; money in the daily report is from our own records.
 - **Never answer 502 or 504 with a message.** The site is behind Cloudflare, which replaces the body of those answers with its own error page, so the visitor or the admin never sees why (seen on the live address, 2026-12-26). When another service (Firsty, Stripe, the main site) failed, answer **424** with the JSON message.
 - **Cloudflare may add its own analytics script** (`static.cloudflareinsights.com`) to the pages at the edge. The CSP blocks it, which shows as one console error per page. That is the intended outcome; the switch for it is in Cloudflare, not here. Don't add the host to the CSP.
 - A build goes into `.next-build` and replaces `.next` only when it succeeded (`ESIM_BUILD_DIR` in `next.config.mjs`).

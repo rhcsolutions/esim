@@ -70,12 +70,17 @@ export interface Plan {
   recurring: boolean;
   /** How often a recurring plan's allowance comes back, e.g. "1 day". Empty for a one-off plan. */
   renewal: string;
+  megabytes: number;
+  days: number;
+  /** Two-letter codes of the countries it works in. */
+  coverage: string[];
 }
 
 function amount(a: any): string {
   if (!a || typeof a.count !== 'number') return '';
   const unit = String(a.unit || '').toLowerCase();
-  if (unit === 'mb') return a.count >= 1024 ? `${+(a.count / 1024).toFixed(1)} GB` : `${a.count} MB`;
+  // Firsty's plans count 1000 MB to the GB.
+  if (unit === 'mb') return a.count >= 1000 ? `${+(a.count / 1000).toFixed(1)} GB` : `${a.count} MB`;
   return `${a.count} ${unit}`.trim();
 }
 
@@ -83,6 +88,11 @@ function period(v: any): string {
   if (!v || typeof v.count !== 'number') return '';
   const unit = String(v.unit || 'day');
   return `${v.count} ${unit}${v.count === 1 ? '' : 's'}`;
+}
+
+function days(v: any): number {
+  const each = { day: 1, week: 7, month: 30, year: 365 }[String(v?.unit || 'day').toLowerCase().replace(/s$/, '')];
+  return each && typeof v?.count === 'number' ? v.count * each : 0;
 }
 
 function toPlan(p: any): Plan {
@@ -95,6 +105,9 @@ function toPlan(p: any): Plan {
     validity: period(p?.validity),
     recurring: !!p?.recurring,
     renewal: p?.recurring ? period(p?.renewal) : '',
+    megabytes: megabytes(p),
+    days: days(p?.validity),
+    coverage: (Array.isArray(p?.coverage?.countryCodes) ? p.coverage.countryCodes : []).map((c: unknown) => String(c).toUpperCase()).filter((c: string) => /^[A-Z]{2}$/.test(c)),
   };
 }
 

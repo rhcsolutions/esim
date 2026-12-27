@@ -1,7 +1,8 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { adminEmail } from '@/lib/auth';
+import { NextRequest, NextResponse, after } from 'next/server';
+import { adminEmail, superOf } from '@/lib/auth';
 import { describeError, InputError, publicOrder } from '@/lib/firsty';
-import { disablePayments, enablePayments, fulfilPurchase, makeOffer, money, paymentsStatus, purchasesForAdmin, switchOffer, CURRENCIES } from '@/lib/firsty/payments';
+import { disablePayments, disableRevolut, enablePayments, enableRevolut, fulfilPurchase, makeOffer, money, paymentsStatus, priceCatalogue, pricingJob, purchasesForAdmin, refundPurchase, revolutStatus, switchOffer, CURRENCIES } from '@/lib/firsty/payments';
+import { rateCardSummary, saveRateCard, setMultiplier } from '@/lib/firsty/rate-card';
 import { listOffers } from '@/lib/firsty/store';
 
 /**
@@ -11,6 +12,9 @@ import { listOffers } from '@/lib/firsty/store';
  *          { action: 'offer', destination, esimVariant, planReference, price, currency, confirmPaid }
  *          { action: 'offer-active', id, active }                 put a price on or off sale
  *          { action: 'fulfil', id }                               order the eSIM of a payment that has none yet
+ *          { action: 'rate-card', text, multiplier }              keep what Firsty charges us, and the multiplier
+ *          { action: 'price-all', confirmPaid }                   put every plan on the rate card on sale
+ *          { action: 'refund', id }                               give the money back
  *   DELETE remove the site's endpoint at Stripe: the page stops selling
  * Every handler here checks the admin session itself.
  */
@@ -24,8 +28,11 @@ const denied = () => NextResponse.json({ error: 'Unauthorized' }, { status: 401,
 
 const view = () => ({
   status: paymentsStatus(),
+  revolut: revolutStatus(),
   currencies: CURRENCIES,
-  offers: listOffers().map((o) => ({ ...o, price: money(o.amount, o.currency) })),
+  rateCard: rateCardSummary(),
+  pricing: pricingJob(),
+  offers: listOffers().map(({ coverage: _c, planReference: _p, createdBy: _b, ...o }) => ({ ...o, price: money(o.amount, o.currency) })),
   purchases: purchasesForAdmin(100),
 });
 
@@ -43,14 +50,30 @@ export async function POST(request: NextRequest) {
   } catch {
     return NextResponse.json({ error: 'Bad request' }, { status: 400, headers: NO_STORE });
   }
+  // An operator may only order the eSIM of a payment. Prices, refunds and the providers are the super admin's.
+  if (body?.action !== 'fulfil' && !superOf(request)) return NextResponse.json({ error: 'Only a super admin can do this.' }, { status: 403, headers: NO_STORE });
   try {
     if (body?.action === 'enable') {
-      const r = await enablePayments();
+      const r = await (body?.provider === 'revolut' ? enableRevolut() : enablePayments());
       return NextResponse.json({ ...r, ...view() }, { status: r.ok ? 200 : 400, headers: NO_STORE });
     }
     if (body?.action === 'offer') {
       const offer = await makeOffer(body, by);
       return NextResponse.json({ ok: true, offer, ...view() }, { headers: NO_STORE });
+    }
+    if (body?.action === 'rate-card') {
+      const r = body?.text ? saveRateCard(String(body.text)) : null;
+      if (body?.multiplier !== undefined) setMultiplier(body.multiplier);
+      return NextResponse.json({ ok: true, saved: r, ...view() }, { headers: NO_STORE });
+    }
+    if (body?.action === 'price-all') {
+      if (body?.confirmPaid !== true) throw new InputError('Confirm that each sale orders a real eSIM, paid from the Firsty balance.');
+      after(() => priceCatalogue(by));
+      return NextResponse.json({ ok: true, ...view() }, { headers: NO_STORE });
+    }
+    if (body?.action === 'refund') {
+      await refundPurchase(String(body?.id || ''), by);
+      return NextResponse.json({ ok: true, ...view() }, { headers: NO_STORE });
     }
     if (body?.action === 'offer-active') {
       switchOffer(String(body?.id || ''), body?.active === true);
@@ -68,7 +91,7 @@ export async function POST(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  if (!(await admin(request))) return denied();
-  const r = await disablePayments();
+  if (!superOf(request)) return denied();
+  const r = await (request.nextUrl.searchParams.get('provider') === 'revolut' ? disableRevolut() : disablePayments());
   return NextResponse.json({ ...r, ...view() }, { status: r.ok ? 200 : 400, headers: NO_STORE });
 }

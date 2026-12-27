@@ -2,10 +2,10 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getLocale, getTranslator } from '@/lib/i18n';
-import { purchaseForBuyer } from '@/lib/firsty/payments';
+import { checkRevolut, purchaseForBuyer } from '@/lib/firsty/payments';
 
 /**
- * Where Stripe sends the buyer after the checkout. It waits for Stripe's
+ * Where the payment page sends the buyer. It waits for the provider's
  * confirmation and the eSIM order, then opens the private install page.
  * Its strings are listed in src/lib/i18n/ui-strings.json.
  */
@@ -19,7 +19,11 @@ export const metadata: Metadata = {
 export default async function PaidPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const t = await getTranslator(await getLocale());
-  const p = purchaseForBuyer(token);
+  let p = purchaseForBuyer(token);
+  if (p?.ask) {
+    await checkRevolut(p.ask).catch(() => null);
+    p = purchaseForBuyer(token);
+  }
   if (p?.state === 'ready') redirect(`/i/${p.installToken}`);
   const waiting = p?.state === 'confirming' || p?.state === 'preparing';
 

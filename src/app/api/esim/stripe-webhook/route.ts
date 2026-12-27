@@ -12,8 +12,8 @@ export const maxDuration = 120;
 export async function POST(request: Request) {
   const raw = await request.text();
   const result = receiveStripeDelivery(raw, request.headers.get('stripe-signature'));
-  if (result.then) {
-    const work = result.then;
+  if (result.work) {
+    const work = result.work;
     after(() => work().catch((e) => console.error('[esim payment]', e instanceof Error ? e.message : e)));
   }
   return new NextResponse(null, { status: result.status, headers: { 'Cache-Control': 'no-store' } });

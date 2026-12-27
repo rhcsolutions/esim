@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { adminEmail } from '@/lib/auth';
 import { describeError, InputError, publicOrder } from '@/lib/firsty';
-import { approveRequest, declineRequest } from '@/lib/firsty/register';
+import { approveRequest, declineRequest, handledBusiness } from '@/lib/firsty/register';
 import { formatGiftCode, listRegistrations } from '@/lib/firsty/store';
 
 /**
@@ -39,6 +39,10 @@ export async function POST(request: NextRequest) {
   try {
     if (body?.action === 'decline') {
       declineRequest(id, by);
+      return NextResponse.json({ ok: true, registrations: list() }, { headers: NO_STORE });
+    }
+    if (body?.action === 'handled') {
+      handledBusiness(id, by);
       return NextResponse.json({ ok: true, registrations: list() }, { headers: NO_STORE });
     }
     if (body?.action === 'approve') {

@@ -12,7 +12,7 @@ interface Gift {
   esimVariant: string; planReference: string; planName: string; maxUses: number; uses: number; expiresAt: string; disabled: boolean;
 }
 interface Registration {
-  id: string; createdAt: string; kind: 'gift' | 'request'; status: 'ordering' | 'ordered' | 'failed' | 'waiting' | 'declined';
+  id: string; createdAt: string; kind: 'gift' | 'request' | 'business'; status: 'ordering' | 'ordered' | 'failed' | 'waiting' | 'declined' | 'handled';
   name: string; email: string; giftCode: string; destination: string; message: string; orderId: string; decidedBy: string; error: string;
 }
 
@@ -55,6 +55,7 @@ const REG_STATUS: Record<Registration['status'], { label: string; cls: string }>
   ordered: { label: 'eSIM ordered', cls: 'text-emerald-300' },
   failed: { label: 'Not ordered', cls: 'text-red-300' },
   declined: { label: 'Declined', cls: 'text-text-muted' },
+  handled: { label: 'Handled', cls: 'text-emerald-300' },
 };
 
 export default function PublicEsim({
@@ -155,6 +156,16 @@ export default function PublicEsim({
     }
   };
 
+  const handled = async (r: Registration) => {
+    setReqMsg(null);
+    setReqBusy(`handled:${r.id}`);
+    const res = await fetch('/api/admin/firsty/requests', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: r.id, action: 'handled' }) }).catch(() => null);
+    const j = await res?.json().catch(() => ({}));
+    if (Array.isArray(j?.registrations)) setRegs(j.registrations);
+    if (!res?.ok) setReqMsg({ ok: false, text: j?.error || 'That did not work.' });
+    setReqBusy('');
+  };
+
   const decide = async (r: Registration, action: 'approve' | 'decline') => {
     setReqMsg(null);
     if (action === 'approve') {
@@ -185,8 +196,8 @@ export default function PublicEsim({
     }
   };
 
-  const waiting = (regs || []).filter((r) => r.kind === 'request' && r.status === 'waiting');
-  const history = (regs || []).filter((r) => !(r.kind === 'request' && r.status === 'waiting'));
+  const waiting = (regs || []).filter((r) => r.kind !== 'gift' && r.status === 'waiting');
+  const history = (regs || []).filter((r) => r.kind === 'gift' || r.status !== 'waiting');
   const now = new Date().toISOString();
   const giftState = (g: Gift) =>
     g.disabled ? 'Switched off' : g.uses >= g.maxUses ? 'Used up' : g.expiresAt && g.expiresAt <= now ? 'Expired' : g.mode !== mode ? `Made in ${g.mode === 'live' ? 'Live' : 'Test'} mode: not usable now` : 'Active';
@@ -201,18 +212,24 @@ export default function PublicEsim({
           <h2 className="heading-md flex items-center gap-2"><FaInbox aria-hidden="true" /> Requests{waiting.length > 0 && <span className="rounded bg-amber-500/20 px-2 py-0.5 text-xs text-amber-200">{waiting.length} waiting</span>}</h2>
           <a href={publicUrl} target="_blank" rel="noreferrer" className="underline text-text-secondary">Open the public page</a>
         </div>
-        <p className="text-text-secondary">People who asked for an eSIM on the public page. Approving orders the plan you choose and emails them the eSIM. Declining orders nothing and sends nothing.</p>
+        <p className="text-text-secondary">People who asked for an eSIM on the public page. Approving orders the plan you choose and emails them the eSIM. Declining orders nothing and sends nothing. Companies that asked for a business offer are here too.</p>
         {reqMsg && <p className={`rounded border p-3 ${reqMsg.ok ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200' : 'border-red-500/30 bg-red-500/10 text-red-300'}`} role="status">{reqMsg.text}</p>}
         {regs && waiting.length === 0 && <p className="text-text-muted">No request is waiting.</p>}
         {waiting.map((r) => (
           <div key={r.id} className="rounded border border-dark-border p-3 space-y-3" data-request={r.id}>
             <div>
               <div className="text-text-primary font-medium">{r.name}</div>
-              <div className="text-text-secondary break-all">{r.email} · {placeName(r.destination)} · {when(r.createdAt)}</div>
+              <div className="text-text-secondary break-all">{r.email} · {r.kind === 'business' ? 'Business offer' : placeName(r.destination)} · {when(r.createdAt)}</div>
               {r.message && <div className="mt-1 text-text-secondary whitespace-pre-wrap break-words">{r.message}</div>}
               {r.error && <div className="mt-1 text-xs text-red-300">Last try: {r.error}</div>}
             </div>
-            {deciding === r.id ? (
+            {r.kind === 'business' ? (
+              <div className="flex flex-wrap gap-2">
+                <a className="btn-primary min-h-[44px]" href={`mailto:${r.email}?subject=${encodeURIComponent('Travel eSIMs for your company')}`}>Write an offer</a>
+                <a className="btn-secondary min-h-[44px]" href="/admin/account#companies">Add the company</a>
+                <button type="button" className="btn-secondary min-h-[44px]" disabled={!!reqBusy} onClick={() => handled(r)}>Mark as handled</button>
+              </div>
+            ) : deciding === r.id ? (
               <div className="space-y-3">
                 <PlanPicker id={`firsty-req-${r.id.slice(0, 8)}`} variants={variants} staticPlans={staticPlans} initialDestination={r.destination} onChange={setReqPick} />
                 {reqPick.sandbox && (
@@ -250,9 +267,9 @@ export default function PublicEsim({
               <ul className="mt-2 space-y-2">
                 {history.slice(0, 50).map((r) => (
                   <li key={r.id} className="rounded border border-dark-border p-3">
-                    <div className="text-text-primary">{r.name} <span className="text-text-muted">· {r.kind === 'gift' ? `Gift code ${r.giftCode}` : `Request, ${placeName(r.destination)}`}</span></div>
+                    <div className="text-text-primary">{r.name} <span className="text-text-muted">· {r.kind === 'gift' ? `Gift code ${r.giftCode}` : r.kind === 'business' ? 'Business offer' : `Request, ${placeName(r.destination)}`}</span></div>
                     <div className="text-text-secondary break-all">{r.email} · {when(r.createdAt)}</div>
-                    <div className={`text-xs mt-1 ${REG_STATUS[r.status]?.cls || ''}`}>{REG_STATUS[r.status]?.label || r.status}{r.decidedBy && r.kind === 'request' ? ` by ${r.decidedBy}` : ''}</div>
+                    <div className={`text-xs mt-1 ${REG_STATUS[r.status]?.cls || ''}`}>{REG_STATUS[r.status]?.label || r.status}{r.decidedBy && r.kind !== 'gift' ? ` by ${r.decidedBy}` : ''}</div>
                     {r.error && <div className="text-xs text-red-300 mt-1">{r.error}</div>}
                   </li>
                 ))}

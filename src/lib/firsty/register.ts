@@ -209,6 +209,29 @@ export async function requestEsim(raw: { name?: unknown; email?: unknown; destin
   return { ok: true, status: 200, message: 'Thank you. We have your request and will email your eSIM once it is approved.' };
 }
 
+/** A company asks for an offer for several eSIMs. The owner answers it; nothing is ordered from it. */
+export async function requestBusiness(raw: { company?: unknown; name?: unknown; email?: unknown; quantity?: unknown; message?: unknown }, ip: string): Promise<RegisterResult> {
+  const name = text(raw.name, 120);
+  const email = text(raw.email, 200).toLowerCase();
+  const company = text(raw.company, 120);
+  const quantity = Math.floor(Number(raw.quantity));
+  if (!company) return { ok: false, status: 400, message: 'Enter your company name.' };
+  if (!name) return { ok: false, status: 400, message: 'Enter your name.' };
+  if (!EMAIL.test(email)) return { ok: false, status: 400, message: 'That email address does not look right.' };
+  if (!(quantity >= 1 && quantity <= 10_000)) return { ok: false, status: 400, message: 'Enter how many eSIMs you need.' };
+  if (overLimit(`request:${ip}`, 5, HOUR)) return { ok: false, status: 429, message: 'Too many requests. Try again in an hour.' };
+  if (waitingRequestsOf(email) >= 2) return { ok: true, status: 200, message: 'Thank you. We will email you an offer.' };
+  const message = `${company}: ${quantity} eSIMs. ${text(raw.message, 900)}`.trim();
+  createRegistration({ kind: 'business', status: 'waiting', name, email, giftCode: '', destination: 'global', message, ip });
+  await alertOwner(`Business request: ${quantity} eSIMs for ${company}`, [`Contact: ${name} (${email})`, message, `Add the company and invite its manager: ${siteUrl()}/admin/account#companies`, `Requests: ${siteUrl()}/admin#firsty-requests`]);
+  return { ok: true, status: 200, message: 'Thank you. We will email you an offer.' };
+}
+
+/** The owner has answered a business request. */
+export function handledBusiness(id: string, by: string): void {
+  if (getRegistration(id)?.kind !== 'business' || !claimRegistration(id, 'waiting', 'handled', by)) throw new InputError('This request has already been decided.');
+}
+
 /** The owner approves a request: order the chosen plan and email the eSIM. */
 export async function approveRequest(id: string, raw: { esimVariant?: unknown; planReference?: unknown; confirmPaid?: unknown }, by: string): Promise<{ registration: Registration; order: FirstyOrder; emailed: boolean }> {
   const reg = getRegistration(id);

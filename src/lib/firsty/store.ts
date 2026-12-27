@@ -8,7 +8,7 @@
 // Each order keeps the idempotency keys it was sent with. If a request got no
 // answer, repeating it with the same key can never order twice.
 import crypto from 'crypto';
-import { database, type Db } from '../db';
+import { database, inTransaction, type Db } from '../db';
 
 export type OrderStatus =
   | 'ordering' // the eSIM order was sent, no answer recorded yet
@@ -194,7 +194,34 @@ function store(): Db {
     received_at TEXT NOT NULL,
     type TEXT NOT NULL,
     purchase_id TEXT NOT NULL DEFAULT ''
-  );`);
+  );
+
+  -- A company buying one plan for several workers: one payment, one purchase per worker.
+  CREATE TABLE IF NOT EXISTS batches (
+    id TEXT PRIMARY KEY,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    company_id TEXT NOT NULL,
+    created_by TEXT NOT NULL,
+    provider TEXT NOT NULL,
+    status TEXT NOT NULL,
+    mode TEXT NOT NULL,
+    plan_name TEXT NOT NULL,
+    quantity INTEGER NOT NULL,
+    amount INTEGER NOT NULL,
+    currency TEXT NOT NULL,
+    session_id TEXT NOT NULL DEFAULT '',
+    payment_intent TEXT NOT NULL DEFAULT '',
+    settled_at TEXT NOT NULL DEFAULT ''
+  );
+  CREATE INDEX IF NOT EXISTS batches_company ON batches(company_id, created_at DESC);`);
+  const add = (table: string, columns: Record<string, string>) => {
+    const known = new Set((db!.prepare(`PRAGMA table_info(${table})`).all() as any[]).map((c) => c.name));
+    for (const [name, ddl] of Object.entries(columns)) if (!known.has(name)) db!.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${ddl}`);
+  };
+  add('offers', { megabytes: 'INTEGER NOT NULL DEFAULT 0', days: 'INTEGER NOT NULL DEFAULT 0', coverage: "TEXT NOT NULL DEFAULT ''" });
+  add('purchases', { provider: "TEXT NOT NULL DEFAULT 'stripe'", batch_id: "TEXT NOT NULL DEFAULT ''" });
+  db.exec('CREATE INDEX IF NOT EXISTS purchases_batch ON purchases(batch_id)');
   return db;
 }
 
@@ -501,13 +528,14 @@ export type RegistrationStatus =
   | 'ordered' // an eSIM was ordered for this person
   | 'failed' // gift: the order created nothing
   | 'waiting' // request: waiting for the owner's decision
-  | 'declined'; // request: the owner said no
+  | 'declined' // request: the owner said no
+  | 'handled'; // business: the owner has answered it
 
 export interface Registration {
   id: string;
   createdAt: string;
   updatedAt: string;
-  kind: 'gift' | 'request';
+  kind: 'gift' | 'request' | 'business';
   status: RegistrationStatus;
   name: string;
   email: string;
@@ -584,7 +612,7 @@ export function giftUsedBy(code: string, email: string): boolean {
 
 /** Requests from one address still waiting for a decision. */
 export function waitingRequestsOf(email: string): number {
-  return Number((store().prepare("SELECT COUNT(*) c FROM registrations WHERE kind = 'request' AND status = 'waiting' AND email = ?").get(email) as any)?.c || 0);
+  return Number((store().prepare("SELECT COUNT(*) c FROM registrations WHERE kind IN ('request', 'business') AND status = 'waiting' AND email = ?").get(email) as any)?.c || 0);
 }
 
 // --------------------------- Price list (offers) --------------------------
@@ -595,7 +623,7 @@ export interface Offer {
   createdBy: string;
   /** Test or live: an offer is sold only in the mode it was made in. */
   mode: string;
-  /** ISO country code (upper case) or 'global': where the public page lists it. */
+  /** ISO country code (upper case), a region (see countries.ts) or 'global': where the store lists it. */
   destination: string;
   esimVariant: string;
   planReference: string;
@@ -605,6 +633,10 @@ export interface Offer {
   /** Price in the currency's smallest unit (cents). */
   amount: number;
   currency: string;
+  /** The allowance and validity as numbers (0: not known), and the countries it works in. */
+  megabytes: number;
+  days: number;
+  coverage: string[];
   active: boolean;
 }
 
@@ -621,6 +653,9 @@ function offerFromRow(r: any): Offer {
     planSummary: r.plan_summary,
     amount: Number(r.amount),
     currency: r.currency,
+    megabytes: Number(r.megabytes),
+    days: Number(r.days),
+    coverage: r.coverage ? r.coverage.split(' ') : [],
     active: !!r.active,
   };
 }
@@ -629,10 +664,10 @@ export function createOffer(input: Omit<Offer, 'id' | 'createdAt' | 'active'>): 
   const id = crypto.randomUUID();
   store()
     .prepare(
-      `INSERT INTO offers (id, created_at, created_by, mode, destination, esim_variant, plan_reference, plan_name, plan_summary, amount, currency, active)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+      `INSERT INTO offers (id, created_at, created_by, mode, destination, esim_variant, plan_reference, plan_name, plan_summary, amount, currency, megabytes, days, coverage, active)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
     )
-    .run(id, new Date().toISOString(), input.createdBy, input.mode, input.destination, input.esimVariant, input.planReference, input.planName, input.planSummary, input.amount, input.currency);
+    .run(id, new Date().toISOString(), input.createdBy, input.mode, input.destination, input.esimVariant, input.planReference, input.planName, input.planSummary, input.amount, input.currency, input.megabytes, input.days, input.coverage.join(' '));
   return getOffer(id)!;
 }
 
@@ -643,6 +678,10 @@ export function getOffer(id: string): Offer | null {
 
 export function listOffers(): Offer[] {
   return (store().prepare('SELECT * FROM offers ORDER BY destination, amount, created_at').all() as any[]).map(offerFromRow);
+}
+
+export function setOfferPrice(id: string, amount: number, currency: string): void {
+  store().prepare('UPDATE offers SET amount = ?, currency = ? WHERE id = ?').run(amount, currency, id);
 }
 
 export function setOfferActive(id: string, active: boolean): Offer | null {
@@ -659,10 +698,16 @@ export type PurchaseStatus =
   | 'expired' // the checkout was left without paying
   | 'refunded'; // the payment was returned
 
+export type Provider = 'stripe' | 'revolut' | 'account';
+
 export interface Purchase {
   id: string;
   createdAt: string;
   updatedAt: string;
+  /** How it is paid: stripe, revolut, or a company's account. */
+  provider: Provider;
+  /** The company order it belongs to, if any. */
+  batchId: string;
   /** Opens the buyer's status page (/paid/<token>). */
   token: string;
   status: PurchaseStatus;
@@ -690,6 +735,8 @@ function purchaseFromRow(r: any): Purchase {
     id: r.id,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
+    provider: r.provider,
+    batchId: r.batch_id,
     token: r.token,
     status: r.status,
     name: r.name,
@@ -712,15 +759,15 @@ function purchaseFromRow(r: any): Purchase {
   };
 }
 
-export function createPurchase(input: Pick<Purchase, 'name' | 'email' | 'ip' | 'offerId' | 'mode' | 'destination' | 'esimVariant' | 'planReference' | 'planName' | 'amount' | 'currency'>): Purchase {
+export function createPurchase(input: Pick<Purchase, 'name' | 'email' | 'ip' | 'offerId' | 'mode' | 'destination' | 'esimVariant' | 'planReference' | 'planName' | 'amount' | 'currency' | 'provider'> & { batchId?: string }): Purchase {
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
   store()
     .prepare(
-      `INSERT INTO purchases (id, created_at, updated_at, token, status, name, email, ip, offer_id, mode, destination, esim_variant, plan_reference, plan_name, amount, currency)
-       VALUES (?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO purchases (id, created_at, updated_at, token, status, name, email, ip, offer_id, mode, destination, esim_variant, plan_reference, plan_name, amount, currency, provider, batch_id)
+       VALUES (?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
-    .run(id, now, now, crypto.randomBytes(16).toString('base64url'), input.name, input.email, input.ip, input.offerId, input.mode, input.destination, input.esimVariant, input.planReference, input.planName, input.amount, input.currency);
+    .run(id, now, now, crypto.randomBytes(16).toString('base64url'), input.name, input.email, input.ip, input.offerId, input.mode, input.destination, input.esimVariant, input.planReference, input.planName, input.amount, input.currency, input.provider, input.batchId || '');
   return getPurchase(id)!;
 }
 
@@ -732,6 +779,11 @@ export function getPurchase(id: string): Purchase | null {
 export function getPurchaseByToken(token: string): Purchase | null {
   if (!/^[A-Za-z0-9_-]{22}$/.test(String(token || ''))) return null;
   const r = store().prepare('SELECT * FROM purchases WHERE token = ?').get(token);
+  return r ? purchaseFromRow(r) : null;
+}
+
+export function findPurchaseBySession(sessionId: string): Purchase | null {
+  const r = sessionId ? store().prepare('SELECT * FROM purchases WHERE session_id = ?').get(sessionId) : null;
   return r ? purchaseFromRow(r) : null;
 }
 
@@ -798,4 +850,83 @@ export function paymentsSince(sinceIso: string): { currency: string; paid: numbe
 /** Keep a payment delivery once. False when it was already kept (a repeat). */
 export function recordPaymentEvent(eventId: string, type: string, purchaseId: string): boolean {
   return store().prepare('INSERT OR IGNORE INTO payment_events (event_id, received_at, type, purchase_id) VALUES (?, ?, ?, ?)').run(eventId, new Date().toISOString(), type, purchaseId).changes === 1;
+}
+
+// --------------------------- Company orders (batches) ----------------------
+
+export interface Batch {
+  id: string;
+  createdAt: string;
+  companyId: string;
+  createdBy: string;
+  provider: Provider;
+  status: 'pending' | 'paid' | 'expired' | 'refunded';
+  mode: string;
+  planName: string;
+  quantity: number;
+  amount: number;
+  currency: string;
+  sessionId: string;
+  paymentIntent: string;
+  /** On account: when the owner marked it as paid by invoice. */
+  settledAt: string;
+}
+
+const batchFrom = (r: any): Batch => ({
+  id: r.id, createdAt: r.created_at, companyId: r.company_id, createdBy: r.created_by, provider: r.provider, status: r.status, mode: r.mode, planName: r.plan_name,
+  quantity: Number(r.quantity), amount: Number(r.amount), currency: r.currency, sessionId: r.session_id, paymentIntent: r.payment_intent, settledAt: r.settled_at,
+});
+
+export function createBatch(b: Pick<Batch, 'companyId' | 'createdBy' | 'provider' | 'mode' | 'planName' | 'quantity' | 'amount' | 'currency'>): Batch {
+  const id = crypto.randomUUID();
+  const now = new Date().toISOString();
+  store()
+    .prepare("INSERT INTO batches (id, created_at, updated_at, company_id, created_by, provider, status, mode, plan_name, quantity, amount, currency) VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?)")
+    .run(id, now, now, b.companyId, b.createdBy, b.provider, b.mode, b.planName, b.quantity, b.amount, b.currency);
+  return getBatch(id)!;
+}
+export function getBatch(id: string): Batch | null {
+  const r = store().prepare('SELECT * FROM batches WHERE id = ?').get(String(id || ''));
+  return r ? batchFrom(r) : null;
+}
+export function batchesOf(companyId: string, limit = 100): Batch[] {
+  return (store().prepare('SELECT * FROM batches WHERE company_id = ? ORDER BY created_at DESC LIMIT ?').all(companyId, limit) as any[]).map(batchFrom);
+}
+export function findBatchBySession(sessionId: string): Batch | null {
+  const r = sessionId ? store().prepare('SELECT * FROM batches WHERE session_id = ?').get(sessionId) : null;
+  return r ? batchFrom(r) : null;
+}
+export function findBatchByIntent(paymentIntent: string): Batch | null {
+  const r = paymentIntent ? store().prepare('SELECT * FROM batches WHERE payment_intent = ?').get(paymentIntent) : null;
+  return r ? batchFrom(r) : null;
+}
+export function setBatchPayment(id: string, p: { sessionId?: string; paymentIntent?: string }): void {
+  store().prepare("UPDATE batches SET session_id = COALESCE(?, session_id), payment_intent = COALESCE(?, payment_intent), updated_at = ? WHERE id = ?").run(p.sessionId ?? null, p.paymentIntent ?? null, new Date().toISOString(), id);
+}
+/** Move a company order and every purchase in it from one state to another, together. True when this call did it. */
+export function claimBatch(id: string, from: Batch['status'], to: Batch['status']): boolean {
+  return inTransaction(() => {
+    const now = new Date().toISOString();
+    if (store().prepare('UPDATE batches SET status = ?, updated_at = ? WHERE id = ? AND status = ?').run(to, now, id, from).changes !== 1) return false;
+    if (to === 'refunded') store().prepare("UPDATE purchases SET status = 'refunded', refunded_at = ?, updated_at = ? WHERE batch_id = ? AND status <> 'refunded'").run(now, now, id);
+    else store().prepare("UPDATE purchases SET status = ?, updated_at = ?, paid_at = CASE WHEN ? = 'paid' THEN ? ELSE paid_at END WHERE batch_id = ? AND status = ?").run(to, now, to, now, id, from);
+    return true;
+  });
+}
+export function purchasesOfBatch(id: string): Purchase[] {
+  return id ? (store().prepare('SELECT * FROM purchases WHERE batch_id = ? ORDER BY name, id').all(id) as any[]).map(purchaseFromRow) : [];
+}
+/** What a company has ordered on account and not yet settled, without what was refunded. */
+export function openAccount(companyId: string, currency: string): number {
+  const r = store()
+    .prepare("SELECT COALESCE(SUM(p.amount), 0) AS n FROM purchases p JOIN batches b ON b.id = p.batch_id WHERE b.company_id = ? AND b.currency = ? AND b.provider = 'account' AND b.settled_at = '' AND p.status IN ('paid', 'fulfilled')")
+    .get(companyId, currency) as any;
+  return Number(r.n);
+}
+export function settleAccount(companyId: string): number {
+  return Number(store().prepare("UPDATE batches SET settled_at = ? WHERE company_id = ? AND provider = 'account' AND settled_at = ''").run(new Date().toISOString(), companyId).changes);
+}
+/** Company orders that were paid but whose eSIMs were never started (the app was restarted): safe to go on with. */
+export function stalledBatches(beforeIso: string): string[] {
+  return (store().prepare("SELECT DISTINCT batch_id FROM purchases WHERE batch_id <> '' AND status = 'paid' AND error = '' AND order_id = '' GROUP BY batch_id HAVING MAX(updated_at) < ?").all(beforeIso) as any[]).map((r) => r.batch_id);
 }

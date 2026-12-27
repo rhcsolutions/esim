@@ -7,22 +7,14 @@ import { useLocale } from '@/components/LocaleProvider';
 import { COUNTRY_CODES, GLOBAL_DESTINATION } from '@/lib/firsty/countries';
 
 // The public eSIM form: use a gift code (the eSIM is ordered and emailed at
-// once), or ask for an eSIM and wait for approval. Every string shown here is
+// once), or ask for an eSIM and wait for approval. Buying is in StoreForm.tsx. Every string shown here is
 // listed in i18n/strings.json and translated in i18n/<language>.json.
 
-type Kind = 'gift' | 'request' | 'buy';
-type Field = 'name' | 'email' | 'code' | 'destination' | 'offer';
-export interface EsimOffer { id: string; destination: string; name: string; summary: string; price: string }
-
-/** A destination with a plan on sale, named by the server so the first render matches the browser's. */
-export interface EsimPlace { code: string; name: string }
-
-export default function EsimRegister({ initialCode = '', offers = [], places = [], turnstileSiteKey }: { initialCode?: string; offers?: EsimOffer[]; places?: EsimPlace[]; turnstileSiteKey: string }) {
+type Kind = 'gift' | 'request';
+type Field = 'name' | 'email' | 'code' | 'destination';
+export default function EsimRegister({ initialCode = '', turnstileSiteKey }: { initialCode?: string; turnstileSiteKey: string }) {
   const { t, locale } = useLocale();
-  // Someone who arrives with a code uses it; otherwise buying comes first when plans are on sale.
-  const [kind, setKind] = useState<Kind>(initialCode || offers.length === 0 ? 'gift' : 'buy');
-  const [buyPlace, setBuyPlace] = useState('');
-  const [offerId, setOfferId] = useState('');
+  const [kind, setKind] = useState<Kind>('gift');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [code, setCode] = useState(initialCode);
@@ -35,7 +27,7 @@ export default function EsimRegister({ initialCode = '', offers = [], places = [
   const [status, setStatus] = useState<'idle' | 'submitting' | 'done' | 'error'>('idle');
   const [result, setResult] = useState<{ message: string; installUrl?: string } | null>(null);
   const turnstileRef = useRef<CloudflareTurnstileHandle>(null);
-  const refs = { name: useRef<HTMLInputElement>(null), email: useRef<HTMLInputElement>(null), code: useRef<HTMLInputElement>(null), destination: useRef<HTMLSelectElement>(null), offer: useRef<HTMLSelectElement>(null) };
+  const refs = { name: useRef<HTMLInputElement>(null), email: useRef<HTMLInputElement>(null), code: useRef<HTMLInputElement>(null), destination: useRef<HTMLSelectElement>(null) };
 
   // The full list is only shown after the visitor picks "Request an eSIM", so it is
   // never part of the server's markup (the server and the browser name some countries differently).
@@ -48,15 +40,12 @@ export default function EsimRegister({ initialCode = '', offers = [], places = [
     return COUNTRY_CODES.map((c) => ({ code: c, name: nameOf(c) })).sort((a, b) => a.name.localeCompare(b.name, locale));
   }, [locale]);
 
-  const chosenOffer = offers.find((o) => o.id === offerId);
-
   const validate = (): Partial<Record<Field, string>> => {
     const e: Partial<Record<Field, string>> = {};
     if (!name.trim()) e.name = t('Enter your name.');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) e.email = t('That email address does not look right.');
     if (kind === 'gift' && code.replace(/[^A-Za-z0-9]/g, '').length < 6) e.code = t('Enter your gift code.');
     if (kind === 'request' && !destination) e.destination = t('Choose where you are travelling.');
-    if (kind === 'buy' && !offerId) e.offer = t('Choose a plan.');
     return e;
   };
 
@@ -64,7 +53,7 @@ export default function EsimRegister({ initialCode = '', offers = [], places = [
     ev.preventDefault();
     const found = validate();
     setErrors(found);
-    const first = (['offer', 'name', 'email', 'code', 'destination'] as Field[]).find((f) => found[f]);
+    const first = (['name', 'email', 'code', 'destination'] as Field[]).find((f) => found[f]);
     if (first) {
       refs[first].current?.focus();
       return;
@@ -79,9 +68,7 @@ export default function EsimRegister({ initialCode = '', offers = [], places = [
         body: JSON.stringify(
           kind === 'gift'
             ? { kind, name, email, code, website, turnstileToken: token }
-            : kind === 'buy'
-              ? { kind, name, email, offerId, website, turnstileToken: token }
-              : { kind, name, email, destination, message, website, turnstileToken: token },
+            : { kind, name, email, destination, message, website, turnstileToken: token },
         ),
       });
       const j = await res.json().catch(() => ({}));
@@ -91,8 +78,6 @@ export default function EsimRegister({ initialCode = '', offers = [], places = [
       // The install page is on this site: follow its path only, whatever host the answer names.
       const installPath = typeof j?.installUrl === 'string' ? new URL(j.installUrl, window.location.origin).pathname : '';
       if (res.ok && installPath.startsWith('/i/')) window.location.assign(installPath);
-      // Card payment continues on Stripe's own page.
-      if (res.ok && typeof j?.checkoutUrl === 'string' && j.checkoutUrl.startsWith('https://checkout.stripe.com/')) window.location.assign(j.checkoutUrl);
     } catch {
       setResult({ message: t('Something went wrong. Please try again, or contact us.') });
       setStatus('error');
@@ -133,12 +118,6 @@ export default function EsimRegister({ initialCode = '', offers = [], places = [
     <form className="rh-form rh-esim-form" onSubmit={submit} noValidate>
       <fieldset className="rh-esim-kind">
         <legend>{t('How would you like to get your eSIM?')}</legend>
-        {offers.length > 0 && (
-          <label className={kind === 'buy' ? 'on' : ''}>
-            <input type="radio" name="kind" checked={kind === 'buy'} onChange={() => { setKind('buy'); setErrors({}); }} />
-            <span>{t('Buy an eSIM')}</span>
-          </label>
-        )}
         <label className={kind === 'gift' ? 'on' : ''}>
           <input type="radio" name="kind" checked={kind === 'gift'} onChange={() => { setKind('gift'); setErrors({}); }} />
           <span>{t('I have a gift code')}</span>
@@ -148,37 +127,6 @@ export default function EsimRegister({ initialCode = '', offers = [], places = [
           <span>{t('Request an eSIM')}</span>
         </label>
       </fieldset>
-
-      {kind === 'buy' && (
-        <>
-          <div className="rh-field">
-            <label htmlFor="es-buy-place">{t('Where are you travelling?')} <span aria-hidden="true">*</span></label>
-            <select id="es-buy-place" value={buyPlace} onChange={(e) => { setBuyPlace(e.target.value); setOfferId(''); }}>
-              <option value="">{t('Choose a country')}</option>
-              {places.map((p) => (
-                <option key={p.code} value={p.code}>{p.name}</option>
-              ))}
-            </select>
-          </div>
-          <div className="rh-field">
-            <label htmlFor="es-offer">{t('Plan')} <span aria-hidden="true">*</span></label>
-            <select id="es-offer" ref={refs.offer} required value={offerId} onChange={(e) => setOfferId(e.target.value)} disabled={!buyPlace} {...props('offer')}>
-              <option value="">{buyPlace ? t('Choose a plan') : t('Choose a country first')}</option>
-              {offers.filter((o) => o.destination === buyPlace).map((o) => (
-                <option key={o.id} value={o.id}>{`${o.name} · ${o.price}`}</option>
-              ))}
-            </select>
-            {chosenOffer && (
-              <p id="es-offer-picked" className="rh-esim-offer">
-                <strong>{chosenOffer.name}</strong>
-                <span>{chosenOffer.summary}</span>
-                <span className="rh-esim-price rh-ltr">{chosenOffer.price}</span>
-              </p>
-            )}
-            {err('offer')}
-          </div>
-        </>
-      )}
 
       <div className="rh-field-row">
         <div className="rh-field">
@@ -221,7 +169,7 @@ export default function EsimRegister({ initialCode = '', offers = [], places = [
       )}
 
       {/* Honeypot: hidden from people, filled by bots. */}
-      <div aria-hidden="true" style={{ position: 'absolute', left: '-9999px', width: 1, height: 1, overflow: 'hidden' }}>
+      <div aria-hidden="true" style={{ position: 'absolute', insetInlineStart: '-9999px', width: 1, height: 1, overflow: 'hidden' }}>
         <label htmlFor="es-website">Website</label>
         <input id="es-website" type="text" tabIndex={-1} autoComplete="off" value={website} onChange={(e) => setWebsite(e.target.value)} />
       </div>
@@ -238,7 +186,7 @@ export default function EsimRegister({ initialCode = '', offers = [], places = [
       </div>
 
       <button type="submit" className="rh-btn rh-btn-pri rh-submit" disabled={submitting || !token} aria-describedby={waiting ? 'es-verify-hint' : undefined}>
-        {submitting ? (kind === 'buy' ? t('Opening the payment page…') : t('Preparing your eSIM…')) : kind === 'gift' ? t('Get my eSIM') : kind === 'buy' ? t('Continue to payment') : t('Send request')}
+        {submitting ? (kind === 'gift' ? t('Preparing your eSIM…') : t('Sending…')) : kind === 'gift' ? t('Get my eSIM') : t('Send request')}
       </button>
       {waiting && (
         <p id="es-verify-hint" className="rh-submit-hint">{verifyIssue || t('Complete the verification to continue')}</p>
@@ -254,7 +202,7 @@ export default function EsimRegister({ initialCode = '', offers = [], places = [
       </div>
 
       <p className="rh-form-note">
-        {kind === 'gift' ? t('Your eSIM is emailed to you and shown on the next page.') : kind === 'buy' ? t('You pay on Stripe’s secure page. Your eSIM is emailed to you right after the payment.') : t('Nothing is charged. We email your eSIM once the request is approved.')}{' '}
+        {kind === 'gift' ? t('Your eSIM is emailed to you and shown on the next page.') : t('Nothing is charged. We email your eSIM once the request is approved.')}{' '}
         {t('By submitting this form, you agree to our')} <a href="https://rhcsolutions.com/privacy">{t('privacy policy')}</a>.
       </p>
     </form>

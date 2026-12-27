@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { adminOf, burnPasswordCheck, checkPassword, clearFailures, endSession, findAdmin, noteFailure, sessionCookie, sessionTokenOf, startSession, tooManyFailures, useTotp, SESSION_COOKIE } from '@/lib/auth';
+import { accountOf, burnPasswordCheck, checkPassword, clearFailures, endSession, findAdmin, homeOf, noteFailure, sessionCookie, sessionTokenOf, startSession, tooManyFailures, useTotp, SESSION_COOKIE } from '@/lib/auth';
+import { signInCheckOn, verifyTurnstileToken } from '@/lib/turnstile';
 import { getClientIp } from '@/lib/client-ip';
 
 /**
@@ -30,6 +31,15 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, error: 'Too many wrong tries. Wait 15 minutes and try again.' }, { status: 429, headers: NO_STORE });
   }
 
+  if (signInCheckOn()) {
+    const v = await verifyTurnstileToken(String(body?.turnstileToken || ''));
+    // Only a bad token stops a sign-in. When the check itself is broken (a wrong key, Cloudflare
+    // not answering), the password, the code and the limits above still stand: nobody is locked out.
+    if (!v.success && /^(missing-input-response|invalid-input-response|timeout-or-duplicate)$/.test(v.error || '')) {
+      return NextResponse.json({ ok: false, error: 'The security check did not pass. Wait for it to finish and try again.' }, { status: 403, headers: NO_STORE });
+    }
+  }
+
   const admin = email ? findAdmin(email) : null;
   // The password check runs whether or not the account exists, so both take as long.
   const passwordOk = admin?.hasPassword ? checkPassword(admin.id, password) : (burnPasswordCheck(password), false);
@@ -41,10 +51,10 @@ export async function POST(request: Request) {
   }
   clearFailures(keys.acct);
   const s = startSession(admin.id, ip);
-  return NextResponse.json({ ok: true, next: admin.totpOn ? '/admin' : '/admin/account?welcome=1' }, { headers: { ...NO_STORE, 'Set-Cookie': sessionCookie(s.token, s.maxAge) } });
+  return NextResponse.json({ ok: true, next: admin.totpOn ? homeOf(admin) : '/admin/account?welcome=1' }, { headers: { ...NO_STORE, 'Set-Cookie': sessionCookie(s.token, s.maxAge) } });
 }
 
 export async function DELETE(request: Request) {
-  if (adminOf(request)) endSession(sessionTokenOf(request));
+  if (accountOf(request)) endSession(sessionTokenOf(request));
   return NextResponse.json({ ok: true }, { headers: { ...NO_STORE, 'Set-Cookie': `${SESSION_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0` } });
 }

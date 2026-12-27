@@ -1,10 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { FaCheckCircle, FaSpinner } from 'react-icons/fa';
 
 interface Field { key: string; label: string; hint: string; secret: boolean; choices: { value: string; label: string }[] | null; filled: boolean; value: string }
-interface Group { id: string; title: string; about: string; fields: Field[] }
+interface Group { id: string; section: string; title: string; about: string; test: string; fields: Field[] }
+type Note = { ok: boolean; text: string };
 
 // Every setting of the app, in one screen with one Save. A secret is never
 // shown: the field says whether one is stored, and typing replaces it.
@@ -13,7 +14,10 @@ export default function SettingsPage() {
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const [note, setNote] = useState<Note | null>(null);
+
+  const [tests, setTests] = useState<Record<string, Note | 'busy'>>({});
+  const [chats, setChats] = useState<{ id: string; name: string }[] | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -53,7 +57,8 @@ export default function SettingsPage() {
       if (res.ok && data.ok) {
         setDraft({});
         setErrors({});
-        setNote({ ok: true, text: 'Saved.' });
+        setNote({ ok: true, text: data.message || 'Saved.' });
+        setTests({});
       } else {
         setErrors(data.errors || {});
         setNote({ ok: false, text: data.error || 'Not saved. Try again.' });
@@ -79,6 +84,19 @@ export default function SettingsPage() {
     setBusy(false);
   };
 
+  // Tries the settings as they are saved: nothing is ordered or charged.
+  const test = async (id: string, part = id) => {
+    setTests((t) => ({ ...t, [part]: 'busy' }));
+    const answer = await fetch('/api/admin/settings/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) }).then((r) => r.json()).catch(() => ({ ok: false, message: 'No answer from the server.' }));
+    if (id === 'telegram-chats' && answer.ok) setChats(answer.chats);
+    setTests((t) => ({ ...t, [part]: id === 'telegram-chats' && answer.ok ? { ok: answer.chats.length > 0, text: answer.chats.length ? 'Choose the chat that should get the alerts:' : 'Nobody has written to the bot yet. Send it any message in Telegram, then press this again.' } : { ok: !!answer.ok, text: answer.message || 'That did not work.' } }));
+  };
+
+  const addChat = (id: string) => {
+    const now = (draft.TELEGRAM_CHAT_ID ?? stored.TELEGRAM_CHAT_ID?.value ?? '').split(',').map((c) => c.trim()).filter(Boolean);
+    if (!now.includes(id)) set('TELEGRAM_CHAT_ID', [...now, id].join(', '));
+  };
+
   return (
     <div className="space-y-6 pb-24">
       <div>
@@ -88,10 +106,20 @@ export default function SettingsPage() {
 
       {!groups && <p className="flex items-center gap-2 text-sm text-text-secondary"><FaSpinner className="animate-spin" aria-hidden /> Reading the settings…</p>}
 
-      {(groups || []).map((g) => (
-        <section key={g.id} id={g.id} className="card-dark space-y-4">
+      {(groups || []).map((g, i) => {
+        const need = g.fields.filter((f) => !f.choices && !/optional/i.test(f.label));
+        const done = need.every((f) => f.filled);
+        const tried = tests[g.id];
+        const dirty = g.fields.some((f) => changed.includes(f.key));
+        return (
+        <Fragment key={g.id}>
+        {g.section !== groups?.[i - 1]?.section && <h2 className="heading-lg pt-2">{g.section}</h2>}
+        <section id={g.id} className="card-dark space-y-4">
           <div>
-            <h2 className="heading-md">{g.title}</h2>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <h3 className="heading-md">{g.title}</h3>
+              {g.id !== 'store' && <span className={`text-xs ${done ? 'text-emerald-300' : 'text-text-muted'}`}>{done ? 'Set up' : 'Not set up'}</span>}
+            </div>
             <p className="mt-1 text-sm text-text-secondary">{g.about}</p>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -129,8 +157,26 @@ export default function SettingsPage() {
               );
             })}
           </div>
+          <div className="flex flex-wrap items-center gap-3">
+            {g.test && (
+              <button type="button" className="btn-secondary" onClick={() => test(g.id)} disabled={tried === 'busy' || dirty}>
+                {tried === 'busy' && <FaSpinner className="animate-spin" aria-hidden />} {g.test}
+              </button>
+            )}
+            {g.id === 'telegram' && <button type="button" className="btn-secondary" onClick={() => test('telegram-chats', 'telegram')} disabled={tried === 'busy' || dirty || !stored.TELEGRAM_BOT_TOKEN?.filled}>Find my chat</button>}
+            {dirty && <span className="text-xs text-text-muted">Save first, then test.</span>}
+            <p role="status" className={`min-w-0 text-sm ${typeof tried === 'object' && tried.ok ? 'text-emerald-300' : 'text-red-300'}`}>{typeof tried === 'object' ? tried.text : ''}</p>
+          </div>
+          {g.id === 'telegram' && !!chats?.length && (
+            <ul className="flex flex-wrap gap-2">
+              {chats.map((c) => <li key={c.id}><button type="button" className="btn-secondary" onClick={() => addChat(c.id)}>{c.name} <span className="rh-ltr text-text-muted">{c.id}</span></button></li>)}
+            </ul>
+          )}
+          {g.id === 'github' && stored.GITHUB_REPO?.filled && <Github />}
         </section>
-      ))}
+        </Fragment>
+        );
+      })}
 
       <div className="adm-savebar fixed inset-x-0 bottom-0 z-10 border-t border-dark-border bg-dark-card/95 backdrop-blur">
         <div className="mx-auto flex max-w-[1100px] flex-wrap items-center gap-3 px-4 py-3">
@@ -141,5 +187,27 @@ export default function SettingsPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+interface GithubView { repo: string; url: string; running: string; latest: { sha: string; title: string; at: string }; waiting: number | null; pulls: { number: number; title: string; url: string }[]; check: { name: string; result: string; url: string } | null; error?: string }
+
+/** What runs here, next to what is on GitHub. */
+function Github() {
+  const [v, setV] = useState<GithubView | null>(null);
+  useEffect(() => {
+    fetch('/api/admin/github', { cache: 'no-store' }).then((r) => r.json()).then(setV).catch(() => setV({ error: 'GitHub could not be read.' } as GithubView));
+  }, []);
+  if (!v) return <p className="text-sm text-text-secondary">Reading GitHub…</p>;
+  if (v.error) return <p className="text-sm text-red-300">{v.error}</p>;
+  const row = 'flex flex-wrap gap-x-3';
+  return (
+    <dl className="space-y-1 rounded border border-dark-border p-3 text-sm">
+      <div className={row}><dt className="w-36 text-text-muted">Running here</dt><dd>{v.running ? <code>{v.running}</code> : 'Unknown'}{v.waiting === 0 && ' (the latest)'}{!!v.waiting && ` (${v.waiting} newer ${v.waiting === 1 ? 'commit' : 'commits'}: restart the app to use ${v.waiting === 1 ? 'it' : 'them'})`}</dd></div>
+      <div className={row}><dt className="w-36 text-text-muted">Latest on GitHub</dt><dd className="min-w-0"><code>{v.latest.sha}</code> {v.latest.title}</dd></div>
+      <div className={row}><dt className="w-36 text-text-muted">Checks</dt><dd>{v.check ? <a className="underline" href={v.check.url} target="_blank" rel="noreferrer">{v.check.name}: {v.check.result}</a> : 'None have run'}</dd></div>
+      <div className={row}><dt className="w-36 text-text-muted">Open pull requests</dt><dd>{v.pulls.length ? v.pulls.map((p) => <a key={p.number} className="block underline" href={p.url} target="_blank" rel="noreferrer">#{p.number} {p.title}</a>) : 'None'}</dd></div>
+      <div className={row}><dt className="w-36 text-text-muted">Repository</dt><dd><a className="underline" href={v.url} target="_blank" rel="noreferrer">{v.repo}</a></dd></div>
+    </dl>
   );
 }

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { adminEmail } from '@/lib/auth';
+import { adminEmail, superOf } from '@/lib/auth';
 import { alertsStatus, disableAlerts, enableAlerts } from '@/lib/firsty/alerts';
 import { dailyReport, sendDailyReport } from '@/lib/firsty/report';
 
@@ -35,6 +35,7 @@ export async function POST(request: NextRequest) {
   }
   const action = String(body?.action || '');
   if (action === 'enable') {
+    if (!superOf(request)) return NextResponse.json({ error: 'Only a super admin can do this.' }, { status: 403, headers: NO_STORE });
     const r = await enableAlerts();
     return NextResponse.json({ ...r, status: alertsStatus() }, { status: r.ok ? 200 : 424, headers: NO_STORE });
   }
@@ -50,7 +51,7 @@ export async function POST(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  if (!(await isAdmin(request))) return denied();
+  if (!superOf(request)) return denied();
   const r = await disableAlerts();
   return NextResponse.json({ ...r, status: alertsStatus() }, { status: r.ok ? 200 : 424, headers: NO_STORE });
 }
