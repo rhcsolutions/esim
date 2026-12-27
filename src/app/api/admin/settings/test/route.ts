@@ -4,7 +4,10 @@ import { getOverview } from '@/lib/firsty';
 import { connectCrm } from '@/lib/crm';
 import { sendTelegram, telegramChats, testEmail } from '@/lib/firsty/notify';
 import { testRevolut, testStripe } from '@/lib/firsty/payments';
+import { checkGemini } from '@/lib/gemini';
 import { githubView } from '@/lib/github';
+import { pictureModel } from '@/lib/place-pictures';
+import { getSecret } from '@/lib/settings';
 import { currentRates } from '@/lib/store-settings';
 import { testTurnstile } from '@/lib/turnstile';
 
@@ -34,6 +37,7 @@ const TESTS: Record<string, () => Promise<string>> = {
   stripe: async () => (await testStripe(), 'Stripe accepts the key.'),
   revolut: async () => (await testRevolut(), 'Revolut accepts the key.'),
   zoho: connectCrm,
+  gemini: async () => (await checkGemini(getSecret('GEMINI_API_KEY'), pictureModel()), 'Google knows the key and the model.'),
   email: async () => said(await testEmail(), 'A test email is on its way to you.'),
   telegram: async () => said(await sendTelegram('eSIM: Telegram alerts work.'), 'A test message was sent to Telegram.'),
   turnstile: async () => said(await testTurnstile(), 'Cloudflare knows the secret key. The site key is tried whenever the public form is opened.'),

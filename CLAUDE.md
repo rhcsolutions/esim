@@ -8,7 +8,7 @@ A standalone Next.js app (App Router, React 19, TypeScript 7, Tailwind 4) that s
 
 ## Hard rules
 
-- **Never order, charge or register anything against live Firsty or Stripe while testing.** With live settings every eSIM order is real and paid, and every checkout a real charge. Test on a private copy (`ESIM_DATA_DIR` pointing at a scratch folder) with made-up settings and a stand-in that answers Firsty, Stripe, Revolut, Brevo and Telegram. A Firsty test account holds 25 eSIMs in all: never order in a loop or a test suite.
+- **Never order, charge or register anything against live Firsty or Stripe while testing.** With live settings every eSIM order is real and paid, and every checkout a real charge. The same goes for Gemini: each picture is charged, and nothing asks for one by itself or tries again. Test on a private copy (`ESIM_DATA_DIR` pointing at a scratch folder) with made-up settings and a stand-in that answers Firsty, Stripe, Revolut, Brevo, Telegram and Gemini. A Firsty test account holds 25 eSIMs in all: never order in a loop or a test suite.
 - **No `.env` files.** Every setting and secret is a row in the `settings` table of `data/esim.db`, read with `getSecret()` (`src/lib/settings.ts`) and edited on `/admin/settings` (`src/lib/settings-fields.ts` is the one list of editable fields). Secret fields are text inputs masked with `.adm-secret-mask`, never `type="password"` (browsers would autofill them), and are never sent back to the page whole: only their first and last 4 characters (`secretEnds()`), and nothing of one shorter than 16.
 - **Cost prices and the price multiplier stay in the database** (`rate_card` table, `PRICE_MULTIPLIER`), and so do the prices set from the market (`market_targets`), which go before the multiplier. This repository is public: never write them in code, tests, docs or a commit message.
 - **npm only**, one `package-lock.json`. The build-time packages (TypeScript, Tailwind) are in `dependencies` on purpose: the server installs and builds by itself, whatever mode npm runs in.
@@ -38,6 +38,7 @@ A standalone Next.js app (App Router, React 19, TypeScript 7, Tailwind 4) that s
 | Payment logos: follow the Payment methods page in Stripe, by currency | `src/lib/pay-methods.ts`, `public/pay`; the footer's one-colour set `public/pay-mono` is made by `node scripts/pay-mono.mjs` |
 | Name and logo of the store (eSIM Heimman) | `src/lib/brand.ts`, `public/logo.png`, its symbol `public/logo-mark.png` and the PNGs made from it; symbols of the same set in `public/icons` |
 | Prices of other stores, prices set from them, the comparison on the front page | `src/lib/firsty/market.ts`, `src/components/PriceCompare.tsx` |
+| Pictures of the destinations (Gemini, “Nano Banana”): made and approved by a super admin, files in `data/pictures` | `src/lib/gemini.ts`, `src/lib/place-pictures.ts`, `src/lib/place-prompt.ts`, `src/app/admin/(in)/pictures`, `src/app/pictures/[id]` |
 | Contact form: to the owner's Telegram with what we know about the customer, not stored | `src/app/(public)/contacts`, `contactOwner()` in `src/lib/firsty/register.ts` |
 | Store and public pages | `src/app/(public)/*`, `src/components/Store*.tsx`, `src/components/EsimRegister.tsx` |
 | Admin screens | `src/app/admin/(in)/*` (signed-in only), `src/app/admin/login` |

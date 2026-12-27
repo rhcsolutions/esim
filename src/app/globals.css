@@ -186,6 +186,9 @@ select option:disabled { color: var(--rh-outline); }
 /* Buying: the plans, and the order beside them */
 .rh-place-head { display: flex; align-items: center; gap: 16px; margin-top: 8px; }
 .rh-place-head img { flex: none; border-radius: 4px; }
+.rh-place-pic { margin: 24px 0 0; }
+.rh-place-pic img { display: block; width: 100%; height: clamp(140px, 20vw, 280px); border-radius: var(--rh-r); object-fit: cover; }
+.rh-place-pic figcaption { margin-top: 4px; color: var(--rh-ts); font-size: 12px; line-height: 16px; }
 .rh-buy { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 24px; align-items: start; margin-top: 32px; }
 .rh-plans { margin-bottom: 0; }
 .rh-plans h2 { margin-bottom: 16px; }

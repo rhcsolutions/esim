@@ -12,6 +12,7 @@ import { money } from '@/lib/firsty/money';
 import { payLogosFor } from '@/lib/firsty/payments';
 import { getLocale, getPathIn, getTranslator, getUrlLang } from '@/lib/i18n';
 import { addressIn, jsonLd, storeMetadata } from '@/lib/seo';
+import { shownPicture } from '@/lib/place-pictures';
 import { getSecret, publicUrl } from '@/lib/settings';
 import { getCurrency } from '@/lib/store-settings';
 import { storefront } from '@/lib/storefront';
@@ -59,6 +60,7 @@ export default async function PlacePage({ params, searchParams }: Props) {
   const amounts = mine.map((o) => o.amount / 100);
   const url = addressIn((await getUrlLang()) || 'en', placePath(code));
   const { title, description } = words(t, place.name);
+  const picture = shownPicture(code);
 
   return (
     <>
@@ -81,6 +83,13 @@ export default async function PlacePage({ params, searchParams }: Props) {
             <h1>{title}</h1>
           </div>
           <p className="rh-lead">{description}</p>
+          {picture && (
+            <figure className="rh-place-pic">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={picture} alt={place.name} width={1376} height={768} />
+              <figcaption>{t('Picture made with AI')}</figcaption>
+            </figure>
+          )}
           <BuySteps now={ready ? 3 : 1} t={t} />
           <BuyForm key={place.code} plans={plans} plan={String((await searchParams).plan || '')} ways={ways} currency={currency} destination={place.kind === 'country' ? place.code : GLOBAL_DESTINATION} siteKey={getSecret('TURNSTILE_SITE_KEY')} me={ready ? { name: me.name, email: me.email } : undefined} signedIn={!!me} newTerms={!!me && termsDue(me)} here={pathIn(placePath(code))} logos={payLogosFor([currency], ways)} payLabel={t('Ways to pay')}>
             <p>{t('Your phone must support eSIM and must not be locked to a network.')}</p>

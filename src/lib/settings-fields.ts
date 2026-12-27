@@ -1,6 +1,7 @@
 // The settings the owner edits on /admin/settings: one list for the page and
 // for the endpoint that saves them. Secrets are never sent back to the page whole.
 import { CURRENCIES } from './fx';
+import { GEMINI_MODELS } from './gemini';
 import { isNif } from './nif';
 import { ZOHO_REGIONS } from './zoho';
 
@@ -184,6 +185,23 @@ export const SETTING_GROUPS: SettingGroup[] = [
       { key: 'SENDER_NAME', label: 'Sender name' },
       { key: 'REPLY_TO_EMAIL', label: 'Replies go to (optional)', hint: 'Your own address when empty.', check: email },
       { key: 'OWNER_EMAIL', label: 'Alerts to you go to', hint: 'Every order, install, activation, payment and the daily report.', check: email },
+    ],
+  },
+  {
+    id: 'gemini',
+    section: SELL,
+    title: 'Google Gemini (pictures)',
+    test: 'Test the key',
+    about: 'Nano Banana, Google’s picture maker, draws pictures for the destinations’ pages. You make and approve them under [Destination pictures](/admin/pictures). Google charges your account for each picture; no customer data is sent.',
+    steps: [
+      'Open [API keys](https://aistudio.google.com/apikey) in Google AI Studio and create a key.',
+      'Switch on billing for its project there: Google makes no pictures for free. The cost of one is on its [price page](https://ai.google.dev/gemini-api/docs/pricing). Set a budget alert in Google Cloud if you like.',
+      'Paste the key below, press Save, then “Test the key”. The test is free and only shows that Google knows the key; missing billing shows with the first picture.',
+      'Open [Destination pictures](/admin/pictures), choose places and press “Make”. Nothing is in the store until you approve it.',
+    ],
+    fields: [
+      { key: 'GEMINI_API_KEY', label: 'API key', secret: true, check: (v) => (/^[A-Za-z0-9_.-]{30,200}$/.test(v) ? '' : 'That does not look like a Gemini API key.') },
+      { key: 'GEMINI_MODEL', label: 'Model', choices: GEMINI_MODELS },
     ],
   },
   {

@@ -3,11 +3,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import type { IconType } from 'react-icons';
-import { FaBars, FaBell, FaCog, FaCreditCard, FaEnvelope, FaGift, FaInbox, FaBuilding, FaCode, FaGlobe, FaGoogle, FaKey, FaListUl, FaMobileAlt, FaPlus, FaSearch, FaStore, FaUserFriends, FaUserLock, FaTelegramPlane, FaUsers, FaWallet, FaShieldAlt, FaSignOutAlt, FaSimCard, FaTimes, FaUserShield } from 'react-icons/fa';
+import { FaBars, FaBell, FaCog, FaCreditCard, FaEnvelope, FaGift, FaInbox, FaBuilding, FaCode, FaGlobe, FaGoogle, FaImage, FaKey, FaListUl, FaMobileAlt, FaPlus, FaSearch, FaStore, FaUserFriends, FaUserLock, FaTelegramPlane, FaUsers, FaWallet, FaShieldAlt, FaSignOutAlt, FaSimCard, FaTimes, FaUserShield } from 'react-icons/fa';
 
 type Item = { href: string; label: string; icon: IconType };
 
-const SETTINGS_ICONS: Record<string, IconType> = { firsty: FaSimCard, store: FaStore, search: FaSearch, zoho: FaUserFriends, privacy: FaUserLock, stripe: FaCreditCard, revolut: FaWallet, email: FaEnvelope, google: FaGoogle, telegram: FaTelegramPlane, turnstile: FaShieldAlt, github: FaCode };
+const SETTINGS_ICONS: Record<string, IconType> = { firsty: FaSimCard, store: FaStore, search: FaSearch, zoho: FaUserFriends, privacy: FaUserLock, stripe: FaCreditCard, revolut: FaWallet, email: FaEnvelope, google: FaGoogle, gemini: FaImage, telegram: FaTelegramPlane, turnstile: FaShieldAlt, github: FaCode };
 
 // Each part of a page is a link to its id on that page.
 type Role = 'super' | 'operator' | 'manager';
@@ -31,7 +31,7 @@ const COMPANY: { title: string; items: Item[] } = {
   ],
 };
 const menu = (role: Role, settings: { id: string; title: string }[]): { title: string; items: Item[] }[] => [
-  role === 'manager' ? COMPANY : ESIMS,
+  role === 'manager' ? COMPANY : role === 'super' ? { ...ESIMS, items: [...ESIMS.items, { href: '/admin/pictures', label: 'Destination pictures', icon: FaImage }] } : ESIMS,
   ...(role === 'super'
     ? [{ title: 'Settings', items: [{ href: '/admin/settings', label: 'All settings', icon: FaCog }, ...settings.map((g) => ({ href: `/admin/settings#${g.id}`, label: g.title, icon: SETTINGS_ICONS[g.id] || FaCog }))] }]
     : []),
