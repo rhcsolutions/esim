@@ -29,6 +29,10 @@ npm run typecheck
 
 On the server, pm2 runs `app.js` (see `ecosystem.config.js`). **A deploy is: put the new code in place and restart the process.** On start it installs the packages when `package-lock.json` changed, builds when the source changed, and then serves on `PORT`. While it does that, visitors get a short "back in a minute" page and `/healthz` says which step it is on. If a new version does not build, the version before it keeps running and `/healthz` says so.
 
+## Sync with GitHub
+
+A second pm2 process, `esim-sync` (`scripts/auto-sync.sh`), commits edits made on the server, merges `main` from GitHub and pushes, every 15 minutes. Edits are committed only when they are at least 5 minutes old, hold no secret, and pass the type check and the tests. It never restarts the app, so code merged from GitHub goes live at the next restart. What it did, or why it stopped: `pm2 logs esim-sync`. To pause it: `pm2 stop esim-sync`.
+
 ## Data and settings
 
 Everything is in `data/esim.db` (owner-only, never committed): settings and secrets, admin accounts, orders, gift codes, requests, prices, purchases. A copy is made once a day in `data/backups/` and the last 14 are kept. **Back up the `data` folder**; nothing else on the server needs to be kept.

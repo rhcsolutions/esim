@@ -12,6 +12,7 @@ A standalone Next.js app (App Router, React 19, TypeScript 7, Tailwind 4) that s
 - **No `.env` files.** Every setting and secret is a row in the `settings` table of `data/esim.db`, read with `getSecret()` (`src/lib/settings.ts`) and edited on `/admin/settings` (`src/lib/settings-fields.ts` is the one list of editable fields). Secret fields are text inputs masked with `.adm-secret-mask`, never `type="password"` (browsers would autofill them), and are never sent back to the page.
 - **npm only**, one `package-lock.json`. The build-time packages (TypeScript, Tailwind) are in `dependencies` on purpose: the server installs and builds by itself, whatever mode npm runs in.
 - **`app.js` stays a CommonJS loader and `ecosystem.config.js` is the server's**: pm2 runs `app.js`, which starts `server.mjs`. Don't add `"type": "module"` to package.json (it breaks the pm2 config file).
+- **Edits on the server are committed and pushed to the public repository by themselves** (`scripts/auto-sync.sh`, pm2 process `esim-sync`, every 15 minutes). Keep scratch files out of this folder.
 - **The whole address is `noindex`** (headers in `next.config.mjs`, metadata, robots.txt). No analytics or other third-party scripts: the only outside host is Cloudflare Turnstile, and the CSP allows nothing else.
 
 ## Layout
@@ -26,7 +27,9 @@ A standalone Next.js app (App Router, React 19, TypeScript 7, Tailwind 4) that s
 | Firsty, orders, gift codes, payments, alerts, report | `src/lib/firsty/*` |
 | Public pages | `src/app/(public)/*`, `src/components/EsimRegister.tsx` |
 | Admin screens | `src/app/admin/(in)/*` (signed-in only), `src/app/admin/login` |
+| Admin frame and left menu (links to each part by id) | `src/app/admin/(in)/AdminShell.tsx` |
 | Endpoints | `src/app/api/*` |
+| Sync with GitHub | `scripts/*` |
 | Translations (28 languages, English fallback) | `i18n/*.json`, `src/lib/i18n.ts` |
 | Daily report and backup clock | `src/instrumentation.ts` |
 

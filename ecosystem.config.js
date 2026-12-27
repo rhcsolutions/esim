@@ -10,5 +10,13 @@ module.exports = {
     env: { NODE_ENV: 'production', PORT: 3002 },
     out_file: "/home/esim-heimman/logs/nodejs/out.log",
     error_file: "/home/esim-heimman/logs/nodejs/error.log",
+  }, {
+    // Commits, merges and pushes this folder every 15 minutes (see the script).
+    name: "esim-sync",
+    script: "scripts/auto-sync.sh",
+    interpreter: "bash",
+    cwd: "/home/esim-heimman/htdocs/esim.heimman.com",
+    out_file: "/home/esim-heimman/logs/nodejs/sync.log",
+    error_file: "/home/esim-heimman/logs/nodejs/sync.log",
   }],
 };
