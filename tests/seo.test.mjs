@@ -38,5 +38,7 @@ test('the addresses know every language', () => {
   const lists = [...proxy.matchAll(/'\/\(([a-z|]+)\)/g)].map((m) => m[1].split('|').sort());
   const want = Object.keys(LANGUAGES).filter((l) => l !== 'en').sort();
   assert.equal(lists.length, 2);
+  const config = fs.readFileSync(new URL('../next.config.mjs', import.meta.url), 'utf8');
+  lists.push(/:lang\(([a-z|]+)\)/.exec(config)[1].split('|').sort());
   for (const l of lists) assert.deepEqual(l, want);
 });

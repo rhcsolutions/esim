@@ -22,6 +22,11 @@ const nextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
   typescript: { ignoreBuildErrors: false },
+  // /de and /de/esim/france show / and /esim/france; src/proxy.ts notes the language.
+  async rewrites() {
+    const lang = '/:lang(bg|hr|cs|da|nl|et|fi|fr|de|el|hu|ga|it|lv|lt|mt|pl|pt|ro|sk|sl|es|sv|no|he|uk|ru|be)';
+    return { beforeFiles: [{ source: lang, destination: '/' }, { source: `${lang}/esim/:place`, destination: '/esim/:place' }] };
+  },
   async headers() {
     return [
       {

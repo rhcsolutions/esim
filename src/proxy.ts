@@ -2,17 +2,16 @@ import { NextResponse, type NextRequest } from 'next/server';
 
 /**
  * Addresses per language, for search engines: /de and /de/esim/france show the
- * same pages as / and /esim/france, in German. Everything else is untouched;
- * the matcher must be written out, and tests/seo.test.mjs compares it with the
- * list of languages. No access checks live here.
+ * same pages as / and /esim/france, in German. Here the language is only noted;
+ * rewrites() in next.config.mjs takes it out of the address. (Rewriting here
+ * fails behind Cloudflare: Next then calls itself over https.) The languages are
+ * written out in both, and tests/seo.test.mjs compares them with the list. No
+ * access checks live here.
  */
 export function proxy(request: NextRequest) {
-  const [, lang, ...rest] = request.nextUrl.pathname.split('/');
-  const url = request.nextUrl.clone();
-  url.pathname = `/${rest.join('/')}`;
   const headers = new Headers(request.headers);
-  headers.set('x-esim-lang', lang);
-  return NextResponse.rewrite(url, { request: { headers } });
+  headers.set('x-esim-lang', request.nextUrl.pathname.split('/')[1]);
+  return NextResponse.next({ request: { headers } });
 }
 
 export const config = {
