@@ -18,7 +18,7 @@ It took over the eSIM pages that used to live on rhcsolutions.com.
 | `/terms` | The terms of service that customers accept when registering |
 | `/privacy` | The privacy policy. It names only the services that are switched on |
 | `/admin` | eSIMs: orders, gift codes, requests, alerts, payments (Stripe, Revolut, refunds), rate card and price list |
-| `/admin/pictures` | Pictures for the destinations’ pages, made with Google Gemini (Nano Banana) and shown once approved. Super admins only |
+| `/admin/pictures` | The front page’s pictures (made by themselves or uploaded), and pictures for the destinations’ pages, made with Google Gemini (Nano Banana) and shown once approved. Super admins only |
 | `/admin/settings` | Selling (Firsty, eSIM Access, store, Stripe, Revolut, Google Gemini), customers (Zoho CRM, privacy), messages (email, Telegram), protection and development (Turnstile, GitHub), each with a test button. Super admins only |
 | `/admin/account` | Your profile, password, two-step sign-in, language and currency, devices. For super admins also people and companies |
 | `/admin/company` | For a company's manager: one order for many workers, by card, Revolut or on account |

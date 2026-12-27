@@ -65,19 +65,40 @@ export async function drawPicture(prompt: string, use: 'place' | 'hero'): Promis
   setSecrets({ GEMINI_MADE: `${today()}:${n + 1}` }); // before asking: an unanswered request may be charged too
   const model = pictureModel();
   const raw = await makeImage(getSecret('GEMINI_API_KEY'), model, prompt, use === 'hero' ? '2K' : '1K');
-  const at = (width: number, quality: number) => sharp(raw, { limitInputPixels: 50_000_000 }).resize({ width, withoutEnlargement: true }).webp({ quality }).toBuffer();
+  const id = await keepPicture(raw, use);
+  if (!id) throw new Error('Google sent something that is not a picture. Try once more.');
+  return { id, model };
+}
+
+/** Writes a picture's file, for the front page with a small copy for phones. Its id, or '' when it is not a picture. */
+async function keepPicture(raw: Buffer, use: 'place' | 'hero'): Promise<string> {
+  const at = (width: number, quality: number) => sharp(raw, { limitInputPixels: 50_000_000 }).rotate().resize({ width, withoutEnlargement: true }).webp({ quality }).toBuffer();
   let webp: Buffer;
   let small: Buffer | null;
   try {
     [webp, small] = await Promise.all(use === 'hero' ? [at(1920, 74), at(960, 72)] : [at(1376, 78), null]);
   } catch {
-    throw new Error('Google sent something that is not a picture. Try once more.');
+    return '';
   }
   const id = crypto.randomBytes(12).toString('hex');
   fs.mkdirSync(path.dirname(fileOf(id)), { recursive: true, mode: 0o700 });
   fs.writeFileSync(fileOf(id), webp, { mode: 0o600 });
   if (small) fs.writeFileSync(fileOf(`${id}-s`), small, { mode: 0o600 });
-  return { id, model };
+  return id;
+}
+
+export const UPLOAD_MB = 25;
+
+/** Keeps a picture the owner uploaded for the front page. `error` says what is wrong with it. */
+export async function uploadedPicture(raw: Buffer): Promise<{ id: string; error: string }> {
+  const no = (error: string) => ({ id: '', error });
+  const m = await sharp(raw, { limitInputPixels: 50_000_000 }).metadata().catch(() => null);
+  if (!m || !['jpeg', 'png', 'webp'].includes(String(m.format))) return no('That file is not a picture the store can use. Upload a PNG, JPG or WebP.');
+  const [w, h] = (m.orientation || 1) > 4 ? [m.height || 0, m.width || 0] : [m.width || 0, m.height || 0];
+  if (w < 1000) return no(`That picture is only ${w} pixels wide. Download it from Gemini in full size: it needs at least 1000.`);
+  if (w < h * 1.3) return no('That picture is not wide enough for the front page. Ask Gemini for a wide 16:9 picture.');
+  const id = await keepPicture(raw, 'hero');
+  return id ? { id, error: '' } : no('That file could not be read. Download it from Gemini once more.');
 }
 
 export function removeFile(id: string): void {

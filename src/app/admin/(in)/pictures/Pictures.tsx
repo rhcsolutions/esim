@@ -27,10 +27,12 @@ export default function Pictures() {
 
   const refused = useRef(false); // the last request: refused by Google's filter, so the next place may work
 
-  const send = async (body: object): Promise<string> => {
+  const send = async (body: object, upload?: { to: string; file: File }): Promise<string> => {
     refused.current = false;
     try {
-      const r = await fetch('/api/admin/pictures', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const r = upload
+        ? await fetch(`/api/admin/pictures?${upload.to}`, { method: 'POST', headers: { 'Content-Type': upload.file.type || 'application/octet-stream' }, body: upload.file })
+        : await fetch('/api/admin/pictures', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       const d = await r.json();
       if (!r.ok) {
         refused.current = !!d.refused;
@@ -76,10 +78,10 @@ export default function Pictures() {
     setNote(error ? { ok: false, text: error } : { ok: true, text: { show: `The picture is on the page of ${name}.`, hide: `The page of ${name} has no picture now.`, delete: 'Deleted.' }[action]! });
   };
 
-  const heroSend = async (body: { id?: string }, said: string) => {
+  const heroSend = async (body: { id?: string }, said: string, upload?: { to: string; file: File }) => {
     setBusy(true);
     setHeroBusy(body.id || '');
-    const error = await send(body);
+    const error = await send(body, upload);
     setBusy(false);
     setHeroBusy('');
     setHeroNote(error ? { ok: false, text: error } : { ok: true, text: said });
@@ -122,8 +124,7 @@ export default function Pictures() {
       </div>
       {!view.ready && <p className="rounded border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-200">Add your Gemini API key first: <a className="underline text-text-primary" href="/admin/settings#gemini">Settings, Google Gemini</a>.</p>}
 
-      <HeroPictures hero={view.hero} locked={locked} busy={heroBusy} send={heroSend} />
-      <p role="status" className={`text-sm ${heroNote?.ok ? 'text-emerald-300' : 'text-red-300'}`}>{heroNote?.text}</p>
+      <HeroPictures hero={view.hero} locked={locked} busy={heroBusy} note={heroNote} send={heroSend} />
 
       <section className="card-dark space-y-4">
         <h2 className="heading-md">Pictures for destinations</h2>

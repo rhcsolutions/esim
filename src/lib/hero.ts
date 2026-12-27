@@ -1,12 +1,14 @@
 // The pictures at the top of the front page. The owner asked for them to come by
 // themselves: ten that always fit, and ten new ones a month before each big
 // event (hero-sets.ts). heroTick() makes one a minute, so a set takes about a
-// quarter of an hour, and shows it when it is whole. The list is in the
+// quarter of an hour, and shows it when it is whole. The owner can also upload
+// pictures made elsewhere, and is reminded of each event when heroTick() does
+// not make them. The list is in the
 // database, the files are with the destinations' pictures.
 import { database } from './db';
 import { alertOwner, siteUrl } from './firsty/notify';
 import { activeEvents, BASE, heroPrompt, nextDays, PER_SET, scenesOf } from './hero-sets';
-import { drawPicture, pictureUrl, removeFile } from './place-pictures';
+import { drawPicture, pictureUrl, removeFile, uploadedPicture } from './place-pictures';
 import { getSecret, setSecrets } from './settings';
 
 /** Each try can cost money: a set stops here, with what it has. */
@@ -58,14 +60,48 @@ const g = globalThis as unknown as { __esimPicture?: boolean };
 async function make(key: string, slot: number, by: string): Promise<void> {
   const scene = scenesOf(key)![slot];
   const { id, model } = await drawPicture(heroPrompt(scene), 'hero');
-  const old = picturesOf(key).find((p) => p.slot === slot);
-  db().prepare('INSERT OR REPLACE INTO hero_pictures (id, set_key, slot, place, shown, model, created_at) VALUES (?, ?, ?, ?, 1, ?, ?)').run(id, key, slot, scene.place, model, new Date().toISOString());
-  if (old) removeFile(old.id);
+  put(key, slot, id, model);
   console.log(`[hero] ${key} ${slot + 1} of ${PER_SET} made by ${by}`);
+}
+
+/** Puts a file in its place of the set, instead of the one before. */
+function put(key: string, slot: number, id: string, model: string): void {
+  const old = picturesOf(key).find((p) => p.slot === slot);
+  db().prepare('INSERT OR REPLACE INTO hero_pictures (id, set_key, slot, place, shown, model, created_at) VALUES (?, ?, ?, ?, 1, ?, ?)').run(id, key, slot, scenesOf(key)![slot].place, model, new Date().toISOString());
+  if (old) removeFile(old.id);
+}
+
+const isSet = (key: string) => key === BASE || nextDays().some((e) => e.key === key);
+
+/** A picture the owner made elsewhere. The tenth makes the set whole. The caller holds the lock. Returns what is wrong, or ''. */
+export async function heroUpload(key: string, slot: number, raw: Buffer): Promise<string> {
+  if (!isSet(key) || !scenesOf(key)?.[slot]) return 'That place is not there any more. Reload the page.';
+  const { id, error } = await uploadedPicture(raw);
+  if (error) return error;
+  put(key, slot, id, 'uploaded');
+  if (picturesOf(key).length >= PER_SET) heroShowSet(key);
+  return '';
+}
+
+/** Shows a set as it is, also with fewer than ten. */
+export function heroShowSet(key: string): boolean {
+  if (!isSet(key) || !picturesOf(key).length) return false;
+  setState(key, { ...stateOf(key), error: '', nextAt: 0, done: true });
+  return true;
+}
+
+/** Once for each event, when its month begins and its pictures are left to the owner. */
+async function remind(now: number): Promise<void> {
+  const told = getSecret('HERO_TOLD').split(',').filter(Boolean);
+  const due = activeEvents(now, skipped()).find((a) => !told.includes(a.key) && !stateOf(a.key).done);
+  if (!due) return;
+  setSecrets({ HERO_TOLD: [...told.slice(-20), due.key].join(',') });
+  await alertOwner(`Time for the front page pictures: ${nameOf(due.key)}`, [`${due.day} is a month away or less. Make the pictures in the Gemini app and upload them; the descriptions to copy are on the page.`, `${siteUrl()}/admin/pictures#hero`]);
 }
 
 /** Once a minute: the next picture that is due, if any. */
 export async function heroTick(now = Date.now()): Promise<void> {
+  if (getSecret('HERO_AUTO') === 'off') return remind(now);
   if (!heroOn() || g.__esimPicture) return;
   const key = [BASE, ...activeEvents(now, skipped()).map((a) => a.key)].find((k) => !stateOf(k).done);
   if (!key || stateOf(key).nextAt > now) return;
@@ -113,7 +149,10 @@ export function heroView(now = Date.now()) {
   const live = heroNow(now)[0]?.set || '';
   const set = (key: string) => {
     const s = stateOf(key);
-    return { key, name: nameOf(key), live: key === live, done: s.done, error: s.done ? '' : s.error, pictures: picturesOf(key).map((p) => ({ ...p, url: pictureUrl(p.id), what: scenesOf(key)?.[p.slot]?.what || '' })) };
+    return { key, name: nameOf(key), live: key === live, done: s.done, error: s.done || !heroOn() ? '' : s.error, slots: scenesOf(key)!.map((scene, slot) => {
+      const p = picturesOf(key).find((x) => x.slot === slot);
+      return { slot, what: scene.what, prompt: `Wide 16:9 picture. ${heroPrompt(scene)}`, picture: p ? { id: p.id, shown: p.shown, url: pictureUrl(p.id) } : null };
+    }) };
   };
   return {
     on: heroOn(),
