@@ -1,12 +1,12 @@
-// Draws the footer's one-colour payment logos (public/pay/mono) from the coloured
+// Draws the footer's one-colour payment logos (public/pay-mono) from the coloured
 // ones (public/pay). Run it after adding or replacing a logo: node scripts/pay-mono.mjs
 //
 // A logo keeps its own shapes. A filter turns brightness into transparency, so
-// the card behind the mark disappears and the mark takes the site's mint.
+// the card behind the mark disappears and the mark takes the site's blue.
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 const DIR = new URL('../public/pay/', import.meta.url);
-const COLOUR = [0x46, 0xe5, 0xa0].map((c) => +(c / 255).toFixed(4)); // --rh-mint
+const COLOUR = [0x1c, 0xc0, 0xff].map((c) => +(c / 255).toFixed(4)); // --rh-pri
 /** Brightness (0 to 1) that is fully transparent, and the one that is fully drawn. Default: dark marks on a white card. */
 const RANGE = {
   amex: [0.42, 0.95], bizum: [1, 0.7], bancontact: [0.98, 0.6], blik: [0.58, 0.92], google_pay: [0.98, 0.55], mobilepay: [0.98, 0.6], p24: [0.98, 0.65], sepa_debit: [0.98, 0.65], diners: [1, 0.6], klarna: [0.72, 0.1], mastercard: [0.14, 0.8],
@@ -15,7 +15,7 @@ const RANGE = {
 /** How much red, green and blue count as brightness. Mastercard's red circle would vanish with the usual share. */
 const SHARE = { mastercard: [0.5, 0.5, 0] };
 
-mkdirSync(new URL('mono/', DIR), { recursive: true });
+mkdirSync(new URL('../pay-mono/', DIR), { recursive: true });
 for (const file of readdirSync(DIR).filter((f) => f.endsWith('.svg'))) {
   const svg = readFileSync(new URL(file, DIR), 'utf8');
   const [none, full] = RANGE[file.slice(0, -4)] || [0.98, 0.3];
@@ -30,5 +30,5 @@ for (const file of readdirSync(DIR).filter((f) => f.endsWith('.svg'))) {
   const open = svg.match(/<svg[^>]*>/)[0];
   const at = svg.indexOf(open) + open.length;
   const end = svg.lastIndexOf('</svg>');
-  writeFileSync(new URL(`mono/${file}`, DIR), `${svg.slice(svg.indexOf(open), at)}${head}<g filter="url(#mono)">${svg.slice(at, end)}</g></svg>\n`);
+  writeFileSync(new URL(`../pay-mono/${file}`, DIR), `${svg.slice(svg.indexOf(open), at)}${head}<g filter="url(#mono)">${svg.slice(at, end)}</g></svg>\n`);
 }

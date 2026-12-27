@@ -7,7 +7,7 @@ import { publicUrl } from './settings';
 
 export const E = {
   page: '#F2F4F8', card: '#FFFFFF', ink: '#0B1024', text: '#3A4459', muted: '#6B7488', line: '#E3E7EF',
-  soft: '#F6F8FB', accent: '#0A8F63', accentBg: '#0E9F6E', pass: '#0A8F63', warn: '#A86500', fail: '#C62D3B',
+  soft: '#F6F8FB', accent: '#0069C8', accentBg: '#0069C8', pass: '#0A8F63', warn: '#A86500', fail: '#C62D3B',
   font: "-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif",
   mono: "Consolas,'SFMono-Regular',Menlo,monospace",
 } as const;

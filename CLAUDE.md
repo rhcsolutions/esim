@@ -35,7 +35,7 @@ A standalone Next.js app (App Router, React 19, TypeScript 7, Tailwind 4) that s
 | Rate card and pricing the catalogue | `src/lib/firsty/rate-card*.ts`, `priceCatalogue()` in `payments.ts` |
 | Version and checks on GitHub | `src/lib/github.ts` |
 | Search engines and AI: titles, keywords, structured data, addresses per language | `src/lib/seo.ts`, `src/proxy.ts`, `src/app/{robots.txt,sitemap.xml,llms.txt}` |
-| Payment logos: follow the Payment methods page in Stripe, by currency | `src/lib/pay-methods.ts`, `public/pay`; the footer's one-colour set `public/pay/mono` is made by `node scripts/pay-mono.mjs` |
+| Payment logos: follow the Payment methods page in Stripe, by currency | `src/lib/pay-methods.ts`, `public/pay`; the footer's one-colour set `public/pay-mono` is made by `node scripts/pay-mono.mjs` |
 | Name and logo of the store (eSIM Heimman) | `src/lib/brand.ts`, `public/logo.png`, its symbol `public/logo-mark.png` and the PNGs made from it; symbols of the same set in `public/icons` |
 | Prices of other stores, prices set from them, the comparison on the front page | `src/lib/firsty/market.ts`, `src/components/PriceCompare.tsx` |
 | Contact form: to the owner's Telegram with what we know about the customer, not stored | `src/app/(public)/contacts`, `contactOwner()` in `src/lib/firsty/register.ts` |
