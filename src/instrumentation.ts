@@ -7,12 +7,13 @@ export async function register() {
   if (g.__esimClock) return;
   const { dailyReportTick } = await import('@/lib/firsty/report');
   const { ratesTick } = await import('@/lib/store-settings');
-  const { payMethodsTick, productsTick, resumeBatches } = await import('@/lib/firsty/payments');
+  const { accessTick, payMethodsTick, productsTick, resumeBatches } = await import('@/lib/firsty/payments');
   const { githubTick, markRunning } = await import('@/lib/github');
   markRunning();
   const { backupDaily } = await import('@/lib/db');
   const { retentionTick } = await import('@/lib/retention');
   const { crmTick } = await import('@/lib/crm');
+  const { heroTick } = await import('@/lib/hero');
   const tick = () => {
     try {
       backupDaily();
@@ -29,6 +30,8 @@ export async function register() {
     githubTick().catch((e) => console.error('[github]', e instanceof Error ? e.message : e));
     resumeBatches().catch((e) => console.error('[company orders]', e instanceof Error ? e.message : e));
     productsTick().catch((e) => console.error('[stripe products]', e instanceof Error ? e.message : e));
+    accessTick().catch((e) => console.error('[esim access]', e instanceof Error ? e.message : e));
+    heroTick().catch((e) => console.error('[hero]', e instanceof Error ? e.message : e));
     crmTick().catch((e) => console.error('[crm]', e instanceof Error ? e.message : e));
     dailyReportTick().catch((e) => console.error('[daily report]', e instanceof Error ? e.message : e));
   };

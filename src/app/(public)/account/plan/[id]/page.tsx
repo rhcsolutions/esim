@@ -6,6 +6,7 @@ import EsimUsage from '@/components/EsimUsage';
 import { BuyForm, type Plan } from '@/components/StoreForm';
 import { canBuy, currentCustomer, termsDue } from '@/lib/customers';
 import { dataSize, placeOfSlug, placePath } from '@/lib/destinations';
+import { addableTo } from '@/lib/firsty';
 import { cancellable, extendable, payLogosFor } from '@/lib/firsty/payments';
 import { ensureInstallToken, esimsOfEmail, getOffer } from '@/lib/firsty/store';
 import { money } from '@/lib/firsty/money';
@@ -38,7 +39,8 @@ export default async function PlanPage({ params, searchParams }: Props) {
   const { offers, ways, places, nameOf } = storefront(currency, locale, t);
 
   const open = !!extendable(id, me);
-  const fits = open && ways.length ? offers.filter((o) => getOffer(o.id)?.esimVariant === order.esimVariant) : [];
+  const addable = open && ways.length ? await addableTo(order).catch(() => null) : null;
+  const fits = addable ? offers.filter((o) => { const x = getOffer(o.id); return !!x && addable(x); }) : [];
   const to = placeOfSlug(String(sp.to || '')) || order.destination;
   const choices = places.filter((p) => fits.some((o) => o.destination === p.code));
   const plans: Plan[] = fits.filter((o) => o.destination === to).map((o) => ({ id: o.id, size: dataSize(o.megabytes) || o.name, valid: o.days ? t('Valid for {days} days').replace('{days}', String(o.days)) : '', price: money(o.amount, currency, locale), amount: o.amount }));

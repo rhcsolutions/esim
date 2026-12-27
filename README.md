@@ -19,7 +19,7 @@ It took over the eSIM pages that used to live on rhcsolutions.com.
 | `/privacy` | The privacy policy. It names only the services that are switched on |
 | `/admin` | eSIMs: orders, gift codes, requests, alerts, payments (Stripe, Revolut, refunds), rate card and price list |
 | `/admin/pictures` | Pictures for the destinations’ pages, made with Google Gemini (Nano Banana) and shown once approved. Super admins only |
-| `/admin/settings` | Selling (Firsty, store, Stripe, Revolut, Google Gemini), customers (Zoho CRM, privacy), messages (email, Telegram), protection and development (Turnstile, GitHub), each with a test button. Super admins only |
+| `/admin/settings` | Selling (Firsty, eSIM Access, store, Stripe, Revolut, Google Gemini), customers (Zoho CRM, privacy), messages (email, Telegram), protection and development (Turnstile, GitHub), each with a test button. Super admins only |
 | `/admin/account` | Your profile, password, two-step sign-in, language and currency, devices. For super admins also people and companies |
 | `/admin/company` | For a company's manager: one order for many workers, by card, Revolut or on account |
 | `/healthz` | `{"state":"preparing"｜"ready"｜"failed"}`, for checking a deploy |
@@ -71,5 +71,5 @@ The form on the public page is protected by Cloudflare Turnstile. The widget's h
 
 ## Safety rules for anyone working on this
 
-- With live Firsty and Stripe settings, every order is a real eSIM paid from the Firsty balance and every checkout a real charge. Test only with made-up settings and stand-ins for Firsty, Stripe, Revolut, Brevo and Telegram.
+- With live Firsty, eSIM Access and Stripe settings, every order is a real eSIM paid from the Firsty balance and every checkout a real charge. Test only with made-up settings and stand-ins for Firsty, eSIM Access, Stripe, Revolut, Brevo and Telegram.
 - This repository is public: no secrets, customer data or personal details in it, ever.

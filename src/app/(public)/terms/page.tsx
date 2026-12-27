@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { BRAND } from '@/lib/brand';
 import { TERMS_VERSION } from '@/lib/customers';
+import { accessReady } from '@/lib/firsty/access';
 import { payWays } from '@/lib/firsty/payments';
 import { legal } from '@/lib/settings';
 
@@ -82,7 +83,7 @@ export default function TermsPage() {
           <li>resell eSIMs or plans without our written agreement;</li>
           <li>pay with a card or an account you are not allowed to use.</li>
         </ul>
-        <p>The networks and our eSIM supplier, Firsty, may slow down or stop use that breaks these rules. If you seriously break them, we may end the eSIM or refuse new orders. Where we can, we tell you first and give you the chance to put it right.</p>
+        <p>The networks and {accessReady() ? 'our eSIM suppliers, Firsty and eSIM Access,' : 'our eSIM supplier, Firsty,'} may slow down or stop use that breaks these rules. If you seriously break them, we may end the eSIM or refuse new orders. Where we can, we tell you first and give you the chance to put it right.</p>
 
         <h2>Gift codes</h2>
         <p>A gift code gives you the plan it was made for. It works for a limited number of uses and may have an end date. It cannot be exchanged for money.</p>

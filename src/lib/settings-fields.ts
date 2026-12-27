@@ -57,6 +57,25 @@ export const SETTING_GROUPS: SettingGroup[] = [
     ],
   },
   {
+    id: 'esimaccess',
+    section: SELL,
+    title: 'eSIM Access',
+    test: 'Connect and test',
+    about: 'A second place to buy eSIMs from, next to Firsty. Its plans appear as the eSIM type “eSIM Access” when you add a plan to the price list, make a gift code or order an eSIM, with what each one costs you. It has no test account: every order there is real and paid from your balance.',
+    steps: [
+      'Open an account at [eSIM Access](https://console.esimaccess.com/) and add credit to its balance.',
+      'In its console, open Developer and copy the access code and the secret key. If it has a list of allowed IP addresses, add this server’s.',
+      'Paste both below, press Save, then “Connect and test”. That reads the balance and turns on alerts; it orders nothing.',
+      'Set Firsty to Live, if it is not: while the store is in test, eSIM Access is not used.',
+      'Under [Payments and prices](/admin#firsty-payments) press “Add a plan”, choose eSIM Access, and set your price. Nothing is on sale from there until you add it. “Price all plans” only covers Firsty.',
+      'Prices there can change at any time: compare what a plan costs with yours now and then. The daily report shows the balance.',
+    ],
+    fields: [
+      { key: 'ESIMACCESS_ACCESS_CODE', label: 'Access code', secret: true, check: (v) => (/^[A-Za-z0-9_-]{8,100}$/.test(v) ? '' : 'That does not look like an access code.') },
+      { key: 'ESIMACCESS_SECRET_KEY', label: 'Secret key', secret: true, check: (v) => (/^[A-Za-z0-9_-]{8,200}$/.test(v) ? '' : 'That does not look like a secret key.') },
+    ],
+  },
+  {
     id: 'store',
     section: SELL,
     title: 'Store and business offer',
@@ -192,16 +211,18 @@ export const SETTING_GROUPS: SettingGroup[] = [
     section: SELL,
     title: 'Google Gemini (pictures)',
     test: 'Test the key',
-    about: 'Nano Banana, Google’s picture maker, draws pictures for the destinations’ pages. You make and approve them under [Destination pictures](/admin/pictures). Google charges your account for each picture; no customer data is sent.',
+    about: 'Nano Banana, Google’s picture maker, draws the pictures at the top of the front page and on the destinations’ pages. You see them all under [Pictures](/admin/pictures). Google charges your account for each picture; no customer data is sent.',
     steps: [
       'Open [API keys](https://aistudio.google.com/apikey) in Google AI Studio and create a key.',
       'Switch on billing for its project there: Google makes no pictures for free. The cost of one is on its [price page](https://ai.google.dev/gemini-api/docs/pricing). Set a budget alert in Google Cloud if you like.',
       'Paste the key below, press Save, then “Test the key”. The test is free and only shows that Google knows the key; missing billing shows with the first picture.',
-      'Open [Destination pictures](/admin/pictures), choose places and press “Make”. Nothing is in the store until you approve it.',
+      'The front page then gets 10 pictures by itself, and 10 new ones a month before New Year, Valentine’s Day, Easter, summer, Black Friday and Christmas: up to 70 a year. They go into the store by themselves and you get a message. Choose the events, or take a picture off, under [Pictures](/admin/pictures#hero).',
+      'For the destinations, choose places there and press “Make”. Those are in the store only once you approve them.',
     ],
     fields: [
       { key: 'GEMINI_API_KEY', label: 'API key', secret: true, check: (v) => (/^[A-Za-z0-9_.-]{30,200}$/.test(v) ? '' : 'That does not look like a Gemini API key.') },
       { key: 'GEMINI_MODEL', label: 'Model', choices: GEMINI_MODELS },
+      { key: 'HERO_AUTO', label: 'Front page pictures by themselves', choices: [{ value: 'on', label: 'Yes' }, { value: 'off', label: 'No' }] },
     ],
   },
   {

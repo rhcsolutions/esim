@@ -82,7 +82,7 @@ export async function createGift(
   const found = await lookupPlan(raw.esimVariant, raw.planReference);
   if (!found) throw new InputError('Choose one of the listed plans.');
   // A code for a real eSIM spends from the balance each time it is used.
-  if (found.variant.paid && raw.confirmPaid !== true) throw new InputError('Confirm that each use of this code orders a real eSIM, paid from the Firsty balance.');
+  if (found.variant.paid && raw.confirmPaid !== true) throw new InputError('Confirm that each use of this code orders a real eSIM, paid from our balance at the supplier.');
   return createGiftCode({
     createdBy: by,
     label,
@@ -288,7 +288,7 @@ export async function approveRequest(id: string, raw: { esimVariant?: unknown; p
   if (reg.status !== 'waiting') throw new InputError('This request has already been decided.');
   const found = await lookupPlan(raw.esimVariant, raw.planReference);
   if (!found) throw new InputError('Choose one of the listed plans.');
-  if (found.variant.paid && raw.confirmPaid !== true) throw new InputError('Confirm that this is a real eSIM, paid from the Firsty balance.');
+  if (found.variant.paid && raw.confirmPaid !== true) throw new InputError('Confirm that this is a real eSIM, paid from our balance at the supplier.');
   // A double press decides once.
   if (!claimRegistration(id, 'waiting', 'ordering', by)) throw new InputError('This request has already been decided.');
 
@@ -306,7 +306,7 @@ export async function approveRequest(id: string, raw: { esimVariant?: unknown; p
     // Nothing was ordered: the request waits again, with Firsty's reason.
     updateRegistration(id, { status: 'waiting', orderId: order.id, error: order.error });
     await announceOrder(order);
-    throw new InputError(order.error || 'Firsty refused the order.');
+    throw new InputError(order.error || 'The supplier refused the order.');
   }
   const registration = updateRegistration(id, { status: 'ordered', orderId: order.id, error: order.status === 'complete' ? '' : order.error })!;
   const sent = order.status === 'complete' ? await sendInstallEmail(order.id).catch(() => ({ ok: false })) : { ok: false };

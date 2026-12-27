@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { adminEmail } from '@/lib/auth';
+import { adminEmail, superOf } from '@/lib/auth';
 import { describeError, InputError, plansFor } from '@/lib/firsty';
 
 /**
@@ -17,7 +17,9 @@ export async function GET(request: NextRequest) {
 
   const q = request.nextUrl.searchParams;
   try {
-    return NextResponse.json(await plansFor(q.get('variant'), q.get('destination')), { headers: NO_STORE });
+    const { plans, more } = await plansFor(q.get('variant'), q.get('destination'));
+    // What a plan costs us is for those who set the prices.
+    return NextResponse.json({ plans: superOf(request) ? plans : plans.map(({ cost: _c, ...p }) => p), more }, { headers: NO_STORE });
   } catch (e) {
     if (e instanceof InputError) return NextResponse.json({ error: e.message }, { status: 400, headers: NO_STORE });
     const info = describeError(e);

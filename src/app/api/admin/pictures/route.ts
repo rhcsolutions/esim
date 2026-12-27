@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { superOf } from '@/lib/auth';
 import { deletePicture, makePicture, madeToday, pictureModel, pictures, PICTURES_A_DAY, pictureUrl, showPicture } from '@/lib/place-pictures';
 import { placePath } from '@/lib/destinations';
+import { heroAct, heroAgain, heroEvent, heroView } from '@/lib/hero';
 import { getSecret } from '@/lib/settings';
 import { storefront } from '@/lib/storefront';
 
@@ -10,6 +11,8 @@ import { storefront } from '@/lib/storefront';
  *   GET   the destinations on sale and every picture
  *   POST  { action: 'make', place, wishes }   ask Gemini for one picture, not shown yet
  *         { action: 'show' | 'hide' | 'delete', id }
+ *         { action: 'hero-show' | 'hero-hide' | 'hero-again', id }   the front page's pictures; 'again' asks Gemini for a new one
+ *         { action: 'hero-event', id, on }   whether an event gets its own pictures
  */
 export const dynamic = 'force-dynamic';
 export const maxDuration = 100;
@@ -24,6 +27,7 @@ const view = () => ({
   most: PICTURES_A_DAY,
   places: places().map((p) => ({ code: p.code, name: p.name, popular: p.popular, href: placePath(p.code) })),
   pictures: pictures().map((p) => ({ ...p, url: pictureUrl(p.id) })),
+  hero: heroView(),
 });
 const no = (error: string, status: number) => NextResponse.json({ ok: false, error }, { status, headers: NO_STORE });
 
@@ -37,13 +41,14 @@ export async function POST(request: Request) {
   if (!me) return no('Unauthorized', 401);
   const body: any = await request.json().catch(() => null);
   const action = String(body?.action || '');
-  if (action === 'make') {
-    const place = places().find((p) => p.code === String(body.place || ''));
-    if (!place) return no('That destination is not on sale.', 400);
+  if (action === 'make' || action === 'hero-again') {
+    const place = action === 'make' ? places().find((p) => p.code === String(body.place || '')) : null;
+    if (action === 'make' && !place) return no('That destination is not on sale.', 400);
     if (g.__esimPicture) return no('Another picture is being made. Wait until it is ready.', 409);
     g.__esimPicture = true;
     try {
-      await makePicture(place, String(body.wishes || ''), me.email);
+      if (place) await makePicture(place, String(body.wishes || ''), me.email);
+      else if (!(await heroAgain(String(body.id || ''), me.email))) return no('That picture is gone.', 404);
     } catch (e) {
       return NextResponse.json({ ok: false, error: e instanceof Error ? e.message : 'That did not work.', refused: !!(e as { refused?: boolean })?.refused, today: madeToday() }, { status: 424, headers: NO_STORE });
     } finally {
@@ -52,6 +57,10 @@ export async function POST(request: Request) {
   } else if (action === 'show' || action === 'hide' || action === 'delete') {
     const id = String(body.id || '');
     if (!(action === 'delete' ? deletePicture(id) : showPicture(id, action === 'show'))) return no('That picture is gone.', 404);
+  } else if (action === 'hero-event') {
+    if (!heroEvent(String(body.id || ''), body.on === true)) return no('Bad request.', 400);
+  } else if (action === 'hero-show' || action === 'hero-hide') {
+    if (!heroAct(action, String(body.id || ''))) return no('That picture is gone.', 404);
   } else return no('Bad request.', 400);
   return NextResponse.json({ ok: true, ...view() }, { headers: NO_STORE });
 }

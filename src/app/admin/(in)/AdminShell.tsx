@@ -7,7 +7,7 @@ import { FaBars, FaBell, FaCog, FaCreditCard, FaEnvelope, FaGift, FaInbox, FaBui
 
 type Item = { href: string; label: string; icon: IconType };
 
-const SETTINGS_ICONS: Record<string, IconType> = { firsty: FaSimCard, store: FaStore, search: FaSearch, zoho: FaUserFriends, privacy: FaUserLock, stripe: FaCreditCard, revolut: FaWallet, email: FaEnvelope, google: FaGoogle, gemini: FaImage, telegram: FaTelegramPlane, turnstile: FaShieldAlt, github: FaCode };
+const SETTINGS_ICONS: Record<string, IconType> = { firsty: FaSimCard, esimaccess: FaSimCard, store: FaStore, search: FaSearch, zoho: FaUserFriends, privacy: FaUserLock, stripe: FaCreditCard, revolut: FaWallet, email: FaEnvelope, google: FaGoogle, gemini: FaImage, telegram: FaTelegramPlane, turnstile: FaShieldAlt, github: FaCode };
 
 // Each part of a page is a link to its id on that page.
 type Role = 'super' | 'operator' | 'manager';
@@ -31,7 +31,7 @@ const COMPANY: { title: string; items: Item[] } = {
   ],
 };
 const menu = (role: Role, settings: { id: string; title: string }[]): { title: string; items: Item[] }[] => [
-  role === 'manager' ? COMPANY : role === 'super' ? { ...ESIMS, items: [...ESIMS.items, { href: '/admin/pictures', label: 'Destination pictures', icon: FaImage }] } : ESIMS,
+  role === 'manager' ? COMPANY : role === 'super' ? { ...ESIMS, items: [...ESIMS.items, { href: '/admin/pictures', label: 'Pictures', icon: FaImage }] } : ESIMS,
   ...(role === 'super'
     ? [{ title: 'Settings', items: [{ href: '/admin/settings', label: 'All settings', icon: FaCog }, ...settings.map((g) => ({ href: `/admin/settings#${g.id}`, label: g.title, icon: SETTINGS_ICONS[g.id] || FaCog }))] }]
     : []),

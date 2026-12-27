@@ -33,12 +33,19 @@ export function shownPicture(place: string): string {
   return r ? pictureUrl(r.id) : '';
 }
 
-/** The file of a picture, and whether everyone may see it. Null when there is none. */
-export function readPicture(id: string): { data: Buffer; shown: boolean } | null {
-  const r = /^[a-f0-9]{24}$/.test(id) ? (db().prepare('SELECT * FROM place_pictures WHERE id = ?').get(id) as any) : null;
-  if (!r) return null;
+/** Whether everyone may see a destination's picture. Null when there is none. */
+export function placePicture(id: string): { shown: boolean } | null {
+  const r = db().prepare('SELECT shown FROM place_pictures WHERE id = ?').get(id) as any;
+  return r ? { shown: !!r.shown } : null;
+}
+
+export const isPictureId = (id: string) => /^[a-f0-9]{24}$/.test(id);
+
+/** The file of a picture that is on one of the lists; `small` is the copy for phones, where there is one. */
+export function readPicture(id: string, small = false): Buffer | null {
+  if (!isPictureId(id)) return null;
   try {
-    return { data: fs.readFileSync(fileOf(r.id)), shown: !!r.shown };
+    return fs.readFileSync(fileOf(small && fs.existsSync(fileOf(`${id}-s`)) ? `${id}-s` : id));
   } catch {
     return null;
   }
@@ -50,23 +57,36 @@ export function madeToday(): number {
   return day === today() ? Number(n) || 0 : 0;
 }
 
-/** Asks Gemini for one picture and keeps it, not shown yet. */
-export async function makePicture(place: { code: string; kind: 'country' | 'region' | 'global'; name: string }, wishes: string, by: string): Promise<Picture> {
+/** Asks Gemini for one picture and keeps the file, for a destination or (larger, with a small copy for phones) the front page. */
+export async function drawPicture(prompt: string, use: 'place' | 'hero'): Promise<{ id: string; model: string }> {
   if (!getSecret('GEMINI_API_KEY')) throw new Error('Add the Gemini API key in Settings first.');
   const n = madeToday();
   if (n >= PICTURES_A_DAY) throw new Error(`That is ${PICTURES_A_DAY} pictures today, the most this app makes in a day. Go on tomorrow.`);
   setSecrets({ GEMINI_MADE: `${today()}:${n + 1}` }); // before asking: an unanswered request may be charged too
   const model = pictureModel();
-  const raw = await makeImage(getSecret('GEMINI_API_KEY'), model, placePrompt(place.kind, place.name, wishes));
+  const raw = await makeImage(getSecret('GEMINI_API_KEY'), model, prompt, use === 'hero' ? '2K' : '1K');
+  const at = (width: number, quality: number) => sharp(raw, { limitInputPixels: 50_000_000 }).resize({ width, withoutEnlargement: true }).webp({ quality }).toBuffer();
   let webp: Buffer;
+  let small: Buffer | null;
   try {
-    webp = await sharp(raw, { limitInputPixels: 50_000_000 }).resize({ width: 1376, withoutEnlargement: true }).webp({ quality: 78 }).toBuffer();
+    [webp, small] = await Promise.all(use === 'hero' ? [at(1920, 74), at(960, 72)] : [at(1376, 78), null]);
   } catch {
     throw new Error('Google sent something that is not a picture. Try once more.');
   }
   const id = crypto.randomBytes(12).toString('hex');
   fs.mkdirSync(path.dirname(fileOf(id)), { recursive: true, mode: 0o700 });
   fs.writeFileSync(fileOf(id), webp, { mode: 0o600 });
+  if (small) fs.writeFileSync(fileOf(`${id}-s`), small, { mode: 0o600 });
+  return { id, model };
+}
+
+export function removeFile(id: string): void {
+  for (const f of [id, `${id}-s`]) fs.rmSync(fileOf(f), { force: true });
+}
+
+/** One picture for a destination, not shown yet. */
+export async function makePicture(place: { code: string; kind: 'country' | 'region' | 'global'; name: string }, wishes: string, by: string): Promise<Picture> {
+  const { id, model } = await drawPicture(placePrompt(place.kind, place.name, wishes), 'place');
   db().prepare('INSERT INTO place_pictures (id, place, model, wishes, created_at, created_by) VALUES (?, ?, ?, ?, ?, ?)').run(id, place.code, model, wishes.slice(0, 300), new Date().toISOString(), by);
   return pictures().find((p) => p.id === id)!;
 }
@@ -85,6 +105,6 @@ export function showPicture(id: string, on: boolean): boolean {
 export function deletePicture(id: string): boolean {
   if (!pictures().some((x) => x.id === id)) return false;
   db().prepare('DELETE FROM place_pictures WHERE id = ?').run(id);
-  fs.rmSync(fileOf(id), { force: true });
+  removeFile(id);
   return true;
 }

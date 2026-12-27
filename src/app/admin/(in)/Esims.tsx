@@ -17,7 +17,7 @@ interface Order {
 }
 interface Overview {
   configured: boolean; connected: boolean; mode: 'test' | 'live'; clientId: string; error: string;
-  variants: Variant[]; plans: Record<string, Plan[]>; esims: { count: number | null; limit: number | null; more: boolean }; topUpUrl: string; orders: Order[];
+  variants: Variant[]; plans: Record<string, Plan[]>; esims: { count: number | null; limit: number | null; more: boolean }; topUpUrl: string; access: { balance: number; error: string; alerts: boolean } | null; orders: Order[];
 }
 interface PackageInfo { packageReference: string; planReference: string; status: string; total: string; remaining: string; expiresAt: string }
 interface Handover {
@@ -43,7 +43,7 @@ const planLabel = (p: Plan) =>
 
 const STATUS: Record<Order['status'], { label: string; cls: string }> = {
   complete: { label: 'Ready', cls: 'text-emerald-300' },
-  esim_ordered: { label: 'eSIM ordered, package missing', cls: 'text-amber-300' },
+  esim_ordered: { label: 'Ordered, not finished', cls: 'text-amber-300' },
   ordering: { label: 'No answer yet', cls: 'text-amber-300' },
   failed: { label: 'Refused', cls: 'text-red-300' },
 };
@@ -203,7 +203,7 @@ export default function Esims({ isSuper }: { isSuper: boolean }) {
         if (!res.ok) throw new Error(j?.error || (res.status === 401 ? 'Your session has ended. Sign in again.' : `HTTP ${res.status}`));
         if (!stale) setDestPlans({ plans: Array.isArray(j.plans) ? j.plans : [], more: !!j.more });
       } catch (e: any) {
-        if (!stale) setPlansError(e?.message || 'The plans could not be read from Firsty');
+        if (!stale) setPlansError(e?.message || 'The plans could not be read');
       } finally {
         if (!stale) setPlansLoading(false);
       }
@@ -237,7 +237,7 @@ export default function Esims({ isSuper }: { isSuper: boolean }) {
       setHandover(j);
       setEmailTo(j?.order?.customerEmail || '');
     } catch (e: any) {
-      setHandoverError(e?.message || 'Could not read the eSIM from Firsty');
+      setHandoverError(e?.message || 'Could not read the eSIM');
     }
   };
 
@@ -262,7 +262,7 @@ export default function Esims({ isSuper }: { isSuper: boolean }) {
       const order: Order = j.order;
       setName(''); setEmail(''); setRef(''); setNote(''); setConfirmPaid(false);
       await load();
-      if (order.status === 'failed') setFormError(order.error || 'Firsty refused the order.');
+      if (order.status === 'failed') setFormError(order.error || 'The supplier refused the order.');
       else if (order.esimReference) showHandover(order.id);
     } catch (err: any) {
       setFormError(err?.message || 'The order could not be sent');
@@ -292,7 +292,7 @@ export default function Esims({ isSuper }: { isSuper: boolean }) {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h1 className="heading-xl">eSIMs</h1>
-            <p className="text-sm text-text-secondary">Order a Firsty eSIM for a customer, put a data plan on it, and hand over the code that installs it.</p>
+            <p className="text-sm text-text-secondary">Order an eSIM for a customer, put a data plan on it, and hand over the code that installs it.</p>
           </div>
           <button type="button" onClick={() => load(true)} disabled={loading} className="btn-secondary flex items-center gap-2">
             {loading ? <FaSpinner className="animate-spin" aria-hidden="true" /> : <FaSyncAlt aria-hidden="true" />} Refresh
@@ -332,6 +332,16 @@ export default function Esims({ isSuper }: { isSuper: boolean }) {
                 eSIMs on the account: <span className={full ? 'text-red-300' : 'text-text-primary'}>{data.esims.count}{data.esims.more ? '+' : ''}{data.esims.limit != null ? ` of ${data.esims.limit}` : ''}</span>
               </span>
             )}
+          </div>
+        )}
+
+        {data?.access && (
+          <div className="card-dark p-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm" id="esim-access">
+            <span className="flex items-center gap-2 text-text-primary"><FaSimCard className={data.access.error ? 'text-red-300' : 'text-emerald-300'} aria-hidden="true" /> eSIM Access</span>
+            {data.access.error
+              ? <span className="text-red-300">{data.access.error}</span>
+              : <span className="text-text-secondary">Balance: <span className={data.access.balance < 2000 ? 'text-amber-300' : 'text-text-primary'}>${(data.access.balance / 100).toFixed(2)}</span></span>}
+            {!data.access.alerts && <span className="text-text-secondary">Alerts are off: press “Connect and test” in <Link href="/admin/settings#esimaccess" className="underline text-text-primary">Settings</Link>.</span>}
           </div>
         )}
 
@@ -441,7 +451,7 @@ export default function Esims({ isSuper }: { isSuper: boolean }) {
                     <span>
                       <span className="text-text-primary font-medium">{v.esimVariant === SANDBOX ? 'Sandbox (free, for testing)' : `${v.name} (real, paid)`}</span>
                       <span className="block text-xs text-text-muted">
-                        {v.esimVariant === SANDBOX ? 'Mock eSIM. Cannot be installed on a phone.' : 'Works on a phone. Charged to the Firsty balance.'}
+                        {v.esimVariant === SANDBOX ? 'Mock eSIM. Cannot be installed on a phone.' : 'Works on a phone. Charged to our balance at the supplier.'}
                       </span>
                     </span>
                   </label>
@@ -468,7 +478,7 @@ export default function Esims({ isSuper }: { isSuper: boolean }) {
               <span className="text-text-secondary">Plan</span>
               <select id="firsty-plan" className="input w-full mt-1 min-h-[44px]" value={plan} onChange={(e) => setPlan(e.target.value)} disabled={!variant || (byDestination && (!destination || plansLoading || !!plansError))} aria-describedby="firsty-plan-note">
                 <option value="">
-                  {!variant ? 'Choose the eSIM type first' : byDestination && !destination ? 'Choose the destination first' : plansLoading ? 'Reading the plans from Firsty…' : `Choose a plan${plans.length > 1 ? ` (${plans.length})` : ''}`}
+                  {!variant ? 'Choose the eSIM type first' : byDestination && !destination ? 'Choose the destination first' : plansLoading ? 'Reading the plans…' : `Choose a plan${plans.length > 1 ? ` (${plans.length})` : ''}`}
                 </option>
                 {plans.map((p) => (
                   <option key={p.planReference} value={p.planReference}>{planLabel(p)}</option>
@@ -486,7 +496,7 @@ export default function Esims({ isSuper }: { isSuper: boolean }) {
                 {isSandbox && data.mode === 'test' && <span className="text-text-muted">Sandbox eSIMs can take only this plan for now.</span>}
                 {plansError && <span className="text-red-300">The plans could not be read: {plansError}</span>}
                 {!byDestination && variant && plans.length === 0 && <span className="text-amber-300">Firsty lists no plan for this eSIM type.</span>}
-                {byDestination && destination && !plansLoading && !plansError && plans.length === 0 && <span className="text-amber-300">Firsty lists no plan for this destination.</span>}
+                {byDestination && destination && !plansLoading && !plansError && plans.length === 0 && <span className="text-amber-300">There is no plan for this destination.</span>}
                 {byDestination && destPlans?.more && <span className="text-amber-300">Firsty has more plans for this destination than are listed here.</span>}
                 {plans.some((p) => p.recurring) && <span className="text-text-muted"> A plan marked “renews” gets its data allowance back each period until the plan ends.</span>}
               </span>
@@ -500,7 +510,7 @@ export default function Esims({ isSuper }: { isSuper: boolean }) {
             {chosen?.paid && (
               <label className="flex items-start gap-3 rounded border border-red-500/30 bg-red-500/10 p-3 text-sm text-text-primary">
                 <input type="checkbox" className="mt-1" checked={confirmPaid} onChange={(e) => setConfirmPaid(e.target.checked)} />
-                <span>This is a real eSIM. I understand it is charged to our Firsty balance.</span>
+                <span>This is a real eSIM. I understand it is charged to our balance at the supplier.</span>
               </label>
             )}
             {full && <p className="text-sm text-red-300">The test account has reached its eSIM limit. Firsty will refuse new orders.</p>}
@@ -518,7 +528,7 @@ export default function Esims({ isSuper }: { isSuper: boolean }) {
               <h2 className="heading-md">Hand over to the customer</h2>
               <button type="button" className="btn-secondary text-xs px-3 py-1" onClick={() => { setHandoverFor(''); setHandover(null); }}>Close</button>
             </div>
-            {!handover && !handoverError && <p className="text-sm text-text-secondary"><FaSpinner className="inline animate-spin mr-2" aria-hidden="true" />Reading the eSIM from Firsty…</p>}
+            {!handover && !handoverError && <p className="text-sm text-text-secondary"><FaSpinner className="inline animate-spin mr-2" aria-hidden="true" />Reading the eSIM…</p>}
             {handoverError && <p className="text-sm text-red-300" role="alert">{handoverError}</p>}
             {handover && (
               <>

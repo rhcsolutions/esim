@@ -238,7 +238,7 @@ export default function PublicEsim({
                 {reqPick.paid && (
                   <label className="flex items-start gap-3 rounded border border-red-500/30 bg-red-500/10 p-3 text-text-primary">
                     <input type="checkbox" className="mt-1" checked={reqPaid} onChange={(e) => setReqPaid(e.target.checked)} />
-                    <span>This is a real eSIM. I understand it is charged to our Firsty balance.</span>
+                    <span>This is a real eSIM. I understand it is charged to our balance at the supplier.</span>
                   </label>
                 )}
                 <div className="flex flex-wrap gap-2">
@@ -310,7 +310,7 @@ export default function PublicEsim({
             {giftPick.paid && (
               <label className="flex items-start gap-3 rounded border border-red-500/30 bg-red-500/10 p-3 text-text-primary">
                 <input id="firsty-gift-paid" type="checkbox" className="mt-1" checked={giftPaid} onChange={(e) => setGiftPaid(e.target.checked)} />
-                <span>Each use of this code orders a real eSIM, charged to our Firsty balance{Number(giftUses) > 1 ? `: up to ${Number(giftUses) || 0} eSIMs` : ''}.</span>
+                <span>Each use of this code orders a real eSIM, charged to our balance at the supplier{Number(giftUses) > 1 ? `: up to ${Number(giftUses) || 0} eSIMs` : ''}.</span>
               </label>
             )}
             <div className="flex flex-wrap gap-2">

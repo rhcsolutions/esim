@@ -3,6 +3,7 @@
 // for those events, checks and stores each delivery, and words the alert.
 import { getSecret, setSecrets, deleteSecret } from '@/lib/settings';
 import { client, describeError } from './index';
+import { ACCESS_VARIANT, readAccessDelivery } from './esimaccess';
 import { verifyDelivery } from './signature';
 import { findOrderByEsim, listEvents, recordEvent, updateOrder, type FirstyEvent, type FirstyOrder } from './store';
 import { alertOwner, siteUrl } from './notify';
@@ -89,14 +90,33 @@ export function receiveDelivery(header: (name: string) => string | null, rawBody
   };
   // The same event can arrive twice: only the first one is acted on.
   if (!recordEvent(event)) return { status: 200, event: null, order };
+  noteOnOrder(order, type, event.eventAt);
+  return { status: 200, event: { ...event, receivedAt: new Date().toISOString() }, order };
+}
 
+/** A delivery from eSIM Access: stored and noted like Firsty's. Null when there is nothing to tell. */
+export function receiveAccessDelivery(rawBody: string): { event: FirstyEvent; order: FirstyOrder } | null {
+  let read: ReturnType<typeof readAccessDelivery> = null;
+  try {
+    read = readAccessDelivery(JSON.parse(rawBody));
+  } catch {
+    /* not JSON: nothing to read */
+  }
+  const order = read ? findOrderByEsim(read.esimReference) : null;
+  if (!read || !order || order.esimVariant !== ACCESS_VARIANT) return null;
+  const event = { ...read, profileReference: order.profileReference, packageReference: '', orderId: order.id };
+  if (!recordEvent(event)) return null;
+  noteOnOrder(order, read.type, read.eventAt);
+  return { event: { ...event, receivedAt: new Date().toISOString() }, order };
+}
+
+function noteOnOrder(order: FirstyOrder | null, type: string, eventAt: string): void {
   if (order) {
-    const at = event.eventAt || new Date().toISOString();
+    const at = eventAt || new Date().toISOString();
     if ((type === 'esim.installed' || type === 'esim.enabled') && !order.installedAt) updateOrder(order.id, { installedAt: at });
     if (type === 'esim.lifecycle.activated' && !order.activatedAt) updateOrder(order.id, { activatedAt: at });
     if (type === 'esim.lifecycle.terminated' && !order.terminatedAt) updateOrder(order.id, { terminatedAt: at });
   }
-  return { status: 200, event: { ...event, receivedAt: new Date().toISOString() }, order };
 }
 
 /** The owner's alert for one event: a subject and the lines under it. */

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { crmOn } from '@/lib/crm';
 import { TERMS_VERSION } from '@/lib/customers';
+import { accessReady } from '@/lib/firsty/access';
 import { BACKUPS_KEPT } from '@/lib/db';
 import { googleIds } from '@/lib/google';
 import { ownerChannels } from '@/lib/firsty/notify';
@@ -45,6 +46,7 @@ export default function PrivacyPage() {
         <h2>Who else gets some of it</h2>
         <ul>
           <li><strong>Firsty</strong> supplies the eSIMs. It gets a random customer number, not your name or email address, and sees the technical use of the eSIM.</li>
+          {accessReady() && <li><strong>eSIM Access</strong> supplies some of the eSIMs. It gets a random order number, not your name or email address, and sees the technical use of the eSIM.</li>}
           {ways.length > 0 && <li><strong>{ways.map((w) => (w === 'revolut' ? 'Revolut' : 'Stripe')).join(' and ')}</strong> {ways.length > 1 ? 'take' : 'takes'} the payment and {ways.length > 1 ? 'get' : 'gets'} your email address, the plan and the price{ways.includes('revolut') ? '; Revolut also gets your name' : ''}. What you type on the payment page goes only to them.</li>}
           <li><strong>Brevo</strong> sends our emails, so it handles your name, your email address and the emails.</li>
           <li><strong>Cloudflare</strong> protects the site and checks that forms are filled in by people. It handles your IP address and technical details of your browser.</li>

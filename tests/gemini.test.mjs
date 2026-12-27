@@ -7,7 +7,7 @@ const answer = (status, body, seen = []) => async (url, init) => { seen.push({ u
 
 test('asks for one wide picture, keeps nothing at Google and sends the key in a header', async () => {
   const seen = [];
-  const out = await makeImage('KEY', 'm', 'a beach', answer(200, { status: 'completed', steps: [{ type: 'thought' }, { type: 'model_output', content: [{ type: 'text', text: 'Here' }, { type: 'image', data: Buffer.from('picture').toString('base64') }] }] }, seen));
+  const out = await makeImage('KEY', 'm', 'a beach', '2K', answer(200, { status: 'completed', steps: [{ type: 'thought' }, { type: 'model_output', content: [{ type: 'text', text: 'Here' }, { type: 'image', data: Buffer.from('picture').toString('base64') }] }] }, seen));
   assert.equal(out.toString(), 'picture');
   assert.equal(seen.length, 1);
   assert.ok(!seen[0].url.includes('KEY'));
@@ -15,16 +15,17 @@ test('asks for one wide picture, keeps nothing at Google and sends the key in a 
   const body = JSON.parse(seen[0].init.body);
   assert.equal(body.store, false);
   assert.equal(body.response_format.aspect_ratio, '16:9');
+  assert.equal(body.response_format.image_size, '2K');
 });
 
 test('a refusal, a missing picture and a wrong key are said plainly, and asked once only', async () => {
   const seen = [];
-  await assert.rejects(makeImage('K', 'm', 'x', answer(400, { error: { code: 'image_other', message: 'blocked' } }, seen)), (e) => e.refused === true && /filter refused/.test(e.message));
+  await assert.rejects(makeImage('K', 'm', 'x', '1K', answer(400, { error: { code: 'image_other', message: 'blocked' } }, seen)), (e) => e.refused === true && /filter refused/.test(e.message));
   assert.equal(seen.length, 1);
-  await assert.rejects(makeImage('K', 'm', 'x', answer(200, { status: 'completed', steps: [] })), /no picture/);
+  await assert.rejects(makeImage('K', 'm', 'x', '1K', answer(200, { status: 'completed', steps: [] })), /no picture/);
   await assert.rejects(checkGemini('K', 'm', answer(400, { error: { code: 400, message: 'API key not valid.', status: 'INVALID_ARGUMENT' } })), /did not accept the API key/);
-  await assert.rejects(makeImage('K', 'm', 'x', answer(429, { error: { code: 'quota_exceeded' } })), (e) => !e.refused);
-  await assert.rejects(makeImage('', 'm', 'x', answer(200, {})), /Add the Gemini API key/);
+  await assert.rejects(makeImage('K', 'm', 'x', '1K', answer(429, { error: { code: 'quota_exceeded' } })), (e) => !e.refused);
+  await assert.rejects(makeImage('', 'm', 'x', '1K', answer(200, {})), /Add the Gemini API key/);
   assert.match(geminiProblem(429, { code: 'quota_exceeded' }), /limit/);
 });
 

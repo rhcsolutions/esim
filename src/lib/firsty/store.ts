@@ -428,6 +428,10 @@ export function registrationsOfEmail(email: string): Registration[] {
 export function claimCancel(id: string, from: FirstyOrder['cancelState'][], to: FirstyOrder['cancelState']): boolean {
   return store().prepare(`UPDATE orders SET cancel_state = ?, cancel_at = ? WHERE id = ? AND cancel_state IN (${from.map(() => '?').join(', ')})`).run(to, new Date().toISOString(), id, ...from).changes === 1;
 }
+/** Orders of one eSIM type still waiting for their eSIM, last touched before a moment. */
+export function unfinishedOrders(esimVariant: string, beforeIso: string): FirstyOrder[] {
+  return (store().prepare("SELECT * FROM orders WHERE esim_variant = ? AND status IN ('ordering', 'esim_ordered') AND updated_at < ? ORDER BY created_at LIMIT 20").all(esimVariant, beforeIso) as any[]).map(fromRow);
+}
 export function cancelRequests(): FirstyOrder[] {
   return (store().prepare("SELECT * FROM orders WHERE cancel_state = 'asked' ORDER BY cancel_at").all() as any[]).map(fromRow);
 }

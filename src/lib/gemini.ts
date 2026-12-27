@@ -53,9 +53,9 @@ export async function checkGemini(key: string, model: string, doFetch: typeof fe
 }
 
 /** One wide picture from a description. Every call is charged by Google, so nothing here tries again by itself. */
-export async function makeImage(key: string, model: string, prompt: string, doFetch: typeof fetch = fetch): Promise<Buffer> {
+export async function makeImage(key: string, model: string, prompt: string, size: '1K' | '2K' = '1K', doFetch: typeof fetch = fetch): Promise<Buffer> {
   // store: false, or Google keeps each request for weeks. 85 seconds: Cloudflare gives up on us after 100.
-  const d = await call(doFetch, key, '/interactions', 85, { model, input: prompt, store: false, response_format: { type: 'image', mime_type: 'image/jpeg', aspect_ratio: '16:9', image_size: '1K' } });
+  const d = await call(doFetch, key, '/interactions', 85, { model, input: prompt, store: false, response_format: { type: 'image', mime_type: 'image/jpeg', aspect_ratio: '16:9', image_size: size } });
   const blocks = (Array.isArray(d?.steps) ? d.steps : []).filter((s: any) => s?.type === 'model_output').flatMap((s: any) => (Array.isArray(s.content) ? s.content : []));
   const image = blocks.findLast((b: any) => b?.type === 'image' && typeof b.data === 'string' && b.data);
   if (!image) throw refused('Google sent no picture. Change the wishes, or try once more.');

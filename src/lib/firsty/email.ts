@@ -55,7 +55,7 @@ function installHtml(h: Handover, pageUrl: string): string {
 /** The install email as HTML, for the admin's preview. Nothing is sent. */
 export async function previewInstallEmail(orderId: string): Promise<string> {
   const h = await getHandover(orderId);
-  if (!h.activationCode) throw new InputError('Firsty has no activation code for this eSIM yet. Try again in a minute.');
+  if (!h.activationCode) throw new InputError('There is no activation code for this eSIM yet. Try again in a minute.');
   return installHtml(h, installUrl(ensureInstallToken(orderId)));
 }
 
@@ -67,7 +67,7 @@ export async function sendInstallEmail(orderId: string, toOverride = ''): Promis
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) throw new InputError(to ? 'That email address does not look right.' : 'This order has no customer email address.');
 
   const h = await getHandover(orderId);
-  if (!h.activationCode) throw new InputError('Firsty has no activation code for this eSIM yet. Try again in a minute.');
+  if (!h.activationCode) throw new InputError('There is no activation code for this eSIM yet. Try again in a minute.');
 
   const token = ensureInstallToken(orderId);
   const qr = await QRCode.toBuffer(h.activationCode, { margin: 2, width: 480, errorCorrectionLevel: 'M' });

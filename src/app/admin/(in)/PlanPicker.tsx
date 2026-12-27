@@ -8,13 +8,13 @@ import { COUNTRY_CODES, GLOBAL_DESTINATION } from '@/lib/firsty/countries';
 // destination at a time (the same rule as the order form).
 
 export interface PickVariant { esimVariant: string; name: string; description: string; paid: boolean; byDestination: boolean }
-export interface PickPlan { planReference: string; name: string; type: string; region: string; allowance: string; validity: string; recurring: boolean; renewal: string }
+export interface PickPlan { planReference: string; name: string; type: string; region: string; allowance: string; validity: string; recurring: boolean; renewal: string; cost?: number }
 export interface Pick { variant: string; plan: string; paid: boolean; sandbox: boolean; planName: string; byDestination: boolean }
 
 export const EMPTY_PICK: Pick = { variant: '', plan: '', paid: false, sandbox: false, planName: '', byDestination: false };
 
 const label = (p: PickPlan) =>
-  [p.name, p.region, p.allowance, p.validity, p.recurring ? `renews every ${p.renewal || 'period'}` : '']
+  [p.name, p.region, p.allowance, p.validity, p.recurring ? `renews every ${p.renewal || 'period'}` : '', p.cost ? `costs $${(p.cost / 100).toFixed(2)}` : '']
     .filter((x, i, a) => x && a.indexOf(x) === i)
     .join(' · ');
 
@@ -79,7 +79,7 @@ export default function PlanPicker({
         if (!res.ok) throw new Error(j?.error || (res.status === 401 ? 'Your session has ended. Sign in again.' : `HTTP ${res.status}`));
         if (!stale) setLoaded({ plans: Array.isArray(j.plans) ? j.plans : [], more: !!j.more });
       } catch (e: any) {
-        if (!stale) setError(e?.message || 'The plans could not be read from Firsty');
+        if (!stale) setError(e?.message || 'The plans could not be read');
       } finally {
         if (!stale) setLoading(false);
       }
@@ -137,7 +137,7 @@ export default function PlanPicker({
         <span className="text-text-secondary">Plan</span>
         <select id={`${id}-plan`} className="input w-full mt-1 min-h-[44px]" value={plan} onChange={(e) => setPlan(e.target.value)} disabled={!variant || (byDestination && (!destination || loading || !!error))}>
           <option value="">
-            {!variant ? 'Choose the eSIM type first' : byDestination && !destination ? 'Choose the destination first' : loading ? 'Reading the plans from Firsty…' : `Choose a plan${plans.length > 1 ? ` (${plans.length})` : ''}`}
+            {!variant ? 'Choose the eSIM type first' : byDestination && !destination ? 'Choose the destination first' : loading ? 'Reading the plans…' : `Choose a plan${plans.length > 1 ? ` (${plans.length})` : ''}`}
           </option>
           {plans.map((p) => (
             <option key={p.planReference} value={p.planReference}>{label(p)}</option>
@@ -147,14 +147,14 @@ export default function PlanPicker({
           <span id={`${id}-picked`} className="mt-2 block rounded border border-dark-border bg-black/20 px-3 py-2 text-sm text-text-primary">
             {picked.name}
             <span className="block text-xs text-text-secondary">
-              {[picked.region, picked.allowance, picked.validity && `valid ${picked.validity}`, picked.recurring ? `allowance renews every ${picked.renewal || 'period'}` : 'one-off, does not renew'].filter(Boolean).join(' · ')}
+              {[picked.region, picked.allowance, picked.validity && `valid ${picked.validity}`, picked.recurring ? `allowance renews every ${picked.renewal || 'period'}` : 'one-off, does not renew', picked.cost ? `costs us $${(picked.cost / 100).toFixed(2)}` : ''].filter(Boolean).join(' · ')}
             </span>
           </span>
         )}
         <span className="block text-xs" role="status">
           {error && <span className="text-red-300">The plans could not be read: {error}</span>}
           {!byDestination && variant && plans.length === 0 && <span className="text-amber-300">Firsty lists no plan for this eSIM type.</span>}
-          {byDestination && destination && !loading && !error && plans.length === 0 && <span className="text-amber-300">Firsty lists no plan for this destination.</span>}
+          {byDestination && destination && !loading && !error && plans.length === 0 && <span className="text-amber-300">There is no plan for this destination.</span>}
           {byDestination && loaded?.more && <span className="text-amber-300">Firsty has more plans for this destination than are listed here.</span>}
         </span>
       </label>

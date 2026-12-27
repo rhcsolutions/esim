@@ -10,9 +10,12 @@
 import QRCode from 'qrcode';
 import { getSecret } from '@/lib/settings';
 import { createFirstyClient, FirstyError, type FirstyClient, type FirstyMode, isFirstyError } from './client';
+import { accessKeys, accessReady, accessStatus, type AccessStatus } from './access';
+import { ACCESS_NAME, ACCESS_VARIANT, accessCancel, accessEsim, accessOrder, accessPlan, accessPlanReference, accessPlans, accessTopUp, accessTopUps, type AccessEsim, type AccessPlan } from './esimaccess';
 import { createOrder, getOrder, listOrders, newKey, updateOrder, type FirstyOrder } from './store';
 
 export { FirstyError } from './client';
+export { ACCESS_VARIANT } from './esimaccess';
 export type { FirstyOrder } from './store';
 
 /** Free mock eSIM: never installs on a phone. */
@@ -24,6 +27,9 @@ export const SANDBOX_PLAN = 'SG050GB030DGLN';
 /** A Firsty test account holds this many eSIMs in all, terminated ones included. */
 export const TEST_ESIM_LIMIT = 25;
 export const TOP_UP_URL = 'https://partner-area.test.firsty.app/telco-billing/top-up';
+
+/** Who an eSIM of this type is bought from. */
+export const supplierOf = (esimVariant: string) => (esimVariant === ACCESS_VARIANT ? ACCESS_NAME : 'Firsty');
 
 const OFFERED_VARIANTS = [SANDBOX_VARIANT, REAL_VARIANT];
 
@@ -74,6 +80,8 @@ export interface Plan {
   days: number;
   /** Two-letter codes of the countries it works in. */
   coverage: string[];
+  /** What it costs us in US cents, where the supplier says so. Never leaves the admin. */
+  cost?: number;
 }
 
 function amount(a: any): string {
@@ -129,6 +137,24 @@ async function listPaged(path: string, query: Record<string, string | number | u
 async function listAll(path: string, query: Record<string, string | number | undefined>, maxPages = 5): Promise<any[]> {
   return (await listPaged(path, query, maxPages)).rows;
 }
+
+// ---- The second supplier, as one more eSIM type
+
+const ACCESS: Variant = { esimVariant: ACCESS_VARIANT, name: ACCESS_NAME, description: '', paid: true, byDestination: true };
+
+const fromAccess = (p: AccessPlan): Plan => ({
+  planReference: p.planReference, name: p.name, type: 'data', region: p.region,
+  allowance: amount({ unit: 'mb', count: p.megabytes }), validity: period({ unit: 'day', count: p.days }),
+  recurring: false, renewal: '', megabytes: p.megabytes, days: p.days, coverage: p.coverage, cost: p.cost,
+});
+
+/** The eSIM type, when it can be ordered now. A fault at one supplier does not stop the other. */
+async function variantOf(esimVariant: string): Promise<Variant | null> {
+  if (esimVariant === ACCESS_VARIANT) return accessReady() ? ACCESS : null;
+  return (await catalogue()).variants.find((v) => v.esimVariant === esimVariant) || null;
+}
+
+const planReferenceOf = (esimVariant: string, raw: unknown) => (esimVariant === ACCESS_VARIANT ? accessPlanReference(clean(raw, 41)) : clean(raw, 14));
 
 interface Catalogue {
   variants: Variant[];
@@ -199,15 +225,20 @@ export async function plansFor(rawVariant: unknown, rawDestination: unknown, fre
   if (!esimVariant) throw new InputError('Choose the eSIM type.');
   if (!/^([a-z]{2}|global)$/.test(destination)) throw new InputError('Choose the destination.');
 
-  const cat = await catalogue();
-  const variant = cat.variants.find((v) => v.esimVariant === esimVariant);
-  if (!variant) throw new InputError('This eSIM type is not available on the Firsty account.');
-  if (!variant.byDestination) return { plans: cat.plans[esimVariant] || [], more: false };
+  const variant = await variantOf(esimVariant);
+  if (!variant) throw new InputError('This eSIM type cannot be ordered right now.');
+  if (!variant.byDestination) return { plans: (await catalogue()).plans[esimVariant] || [], more: false };
 
   const d = client().describe();
   const key = `${d.baseUrl}|${d.clientId}|${esimVariant}|${destination}`;
   const hit = destinationPlans.get(key);
   if (!fresh && hit && Date.now() - hit.at < CATALOGUE_TTL_MS) return hit.value;
+
+  if (esimVariant === ACCESS_VARIANT) {
+    const value = { plans: (await accessPlans(accessKeys(), destination)).map(fromAccess), more: false };
+    destinationPlans.set(key, { at: Date.now(), value });
+    return value;
+  }
 
   const { rows, more } = await listPaged('/catalog/packages', { esimVariant, types: 'data', countryCode: destination }, 10);
   const single = (p: any) => (Array.isArray(p?.coverage?.countryCodes) && p.coverage.countryCodes.length === 1 ? 0 : 1);
@@ -226,6 +257,10 @@ export async function plansFor(rawVariant: unknown, rawDestination: unknown, fre
 
 /** One plan of an eSIM type, read from Firsty by its reference. Null when it cannot be ordered. */
 async function findPlan(esimVariant: string, planReference: string): Promise<Plan | null> {
+  if (esimVariant === ACCESS_VARIANT) {
+    const p = await accessPlan(accessKeys(), planReference);
+    return p && fromAccess(p);
+  }
   if (!/^[A-Za-z0-9]{1,14}$/.test(planReference)) return null;
   const res: any = await client().request('GET', '/catalog/packages', { query: { esimVariant, types: 'data', planReferences: planReference, limit: 100 } });
   const row = (Array.isArray(res?.data) ? res.data : []).find((p: any) => String(p?.planReference) === planReference);
@@ -235,11 +270,10 @@ async function findPlan(esimVariant: string, planReference: string): Promise<Pla
 /** A plan of an eSIM type by its reference, with whether that type is paid. Null when it cannot be ordered. */
 export async function lookupPlan(rawVariant: unknown, rawPlan: unknown): Promise<{ plan: Plan; variant: Variant } | null> {
   const esimVariant = clean(rawVariant, 50);
-  const planReference = clean(rawPlan, 14);
-  const cat = await catalogue();
-  const variant = cat.variants.find((v) => v.esimVariant === esimVariant);
+  const planReference = planReferenceOf(esimVariant, rawPlan);
+  const variant = await variantOf(esimVariant);
   if (!variant) return null;
-  const plan = variant.byDestination ? await findPlan(esimVariant, planReference) : (cat.plans[esimVariant] || []).find((p) => p.planReference === planReference) || null;
+  const plan = variant.byDestination ? await findPlan(esimVariant, planReference) : ((await catalogue()).plans[esimVariant] || []).find((p) => p.planReference === planReference) || null;
   return plan ? { plan, variant } : null;
 }
 
@@ -257,6 +291,8 @@ export interface Overview {
   /** `more`: the account has more eSIM customers than were counted. */
   esims: { count: number | null; limit: number | null; more: boolean };
   topUpUrl: string;
+  /** The second supplier; null when it is not set up. */
+  access: AccessStatus | null;
   orders: PublicOrder[];
 }
 
@@ -271,7 +307,7 @@ export function publicOrder(o: FirstyOrder): PublicOrder {
 export function describeError(e: unknown): { error: string; code: string; requestId: string; fieldErrors: { field: string; detail: string }[] } {
   if (isFirstyError(e)) {
     const error =
-      e.status === 402
+      e.status === 402 && !e.code.startsWith('esimaccess')
         ? 'The Firsty balance needs a top-up. Only the account owner can add credit, in the Firsty partner area.'
         : e.fieldErrors.length
           ? `${e.title}: ${e.fieldErrors.map((f) => f.detail || f.field).join('; ')}`
@@ -293,12 +329,14 @@ export async function getOverview(fresh = false): Promise<Overview> {
     plans: {},
     esims: { count: null, limit: d.mode === 'test' ? TEST_ESIM_LIMIT : null, more: false },
     topUpUrl: TOP_UP_URL,
+    access: null,
     orders: listOrders().map(publicOrder),
   };
   if (!d.configured) return base;
+  const second = accessStatus(fresh); // both suppliers at the same time
   try {
     const cat = await catalogue(fresh);
-    base.variants = cat.variants;
+    base.variants = accessReady() ? [...cat.variants, ACCESS] : cat.variants;
     base.plans = cat.plans;
     base.connected = true;
     const profiles = await listPaged('/profiles', {});
@@ -307,6 +345,7 @@ export async function getOverview(fresh = false): Promise<Overview> {
   } catch (e) {
     base.error = describeError(e).error;
   }
+  base.access = await second;
   return base;
 }
 
@@ -341,7 +380,7 @@ export async function orderEsim(raw: OrderInput, by: string): Promise<FirstyOrde
   const note = clean(raw.note, 500);
   const languageCode = clean(raw.languageCode, 2).toLowerCase();
   const esimVariant = clean(raw.esimVariant, 50);
-  const planReference = clean(raw.planReference, 14);
+  const planReference = planReferenceOf(esimVariant, raw.planReference);
   let customerRef = clean(raw.customerRef, 255);
 
   if (!customerName) throw new InputError('Enter the customer’s name.');
@@ -351,14 +390,13 @@ export async function orderEsim(raw: OrderInput, by: string): Promise<FirstyOrde
   // Every order names its eSIM type: there is no default.
   if (!esimVariant) throw new InputError('Choose the eSIM type.');
 
-  const cat = await catalogue();
-  const variant = cat.variants.find((v) => v.esimVariant === esimVariant);
-  if (!variant) throw new InputError('This eSIM type is not available on the Firsty account.');
+  const variant = await variantOf(esimVariant);
+  if (!variant) throw new InputError('This eSIM type cannot be ordered right now.');
   const plan = variant.byDestination
     ? await findPlan(esimVariant, planReference)
-    : (cat.plans[esimVariant] || []).find((p) => p.planReference === planReference);
+    : ((await catalogue()).plans[esimVariant] || []).find((p) => p.planReference === planReference);
   if (!plan) throw new InputError('Choose one of the listed plans for this eSIM type.');
-  if (variant.paid && raw.confirmPaid !== true) throw new InputError('Confirm that this is a real eSIM, paid from the Firsty balance.');
+  if (variant.paid && raw.confirmPaid !== true) throw new InputError('Confirm that this is a real eSIM, paid from our balance at the supplier.');
 
   // Firsty wants our own id for the customer, unique on the account.
   if (!customerRef) customerRef = `rhc-${newKey().replace(/-/g, '').slice(0, 12)}`;
@@ -380,6 +418,7 @@ export async function orderEsim(raw: OrderInput, by: string): Promise<FirstyOrde
 
 /** Send (or repeat, with the same key) the eSIM order, then the package order. */
 async function placeEsim(order: FirstyOrder, languageCode = ''): Promise<FirstyOrder> {
+  if (order.esimVariant === ACCESS_VARIANT) return placeAccess(order);
   try {
     const res: any = await client().request('POST', '/esims', {
       idempotencyKey: order.esimKey,
@@ -409,6 +448,40 @@ async function placeEsim(order: FirstyOrder, languageCode = ''): Promise<FirstyO
   return placePackage(order);
 }
 
+/**
+ * The same at eSIM Access: one order for eSIM and plan together. It takes the
+ * order first and prepares the eSIM within about half a minute; what is not
+ * ready by then is finished by the clock (accessTick in payments.ts).
+ */
+async function placeAccess(order: FirstyOrder): Promise<FirstyOrder> {
+  const keys = accessKeys();
+  try {
+    if (!order.profileReference) {
+      const orderNo = await accessOrder(keys, order.esimKey, order.planReference);
+      order = updateOrder(order.id, { status: 'esim_ordered', profileReference: orderNo, error: '' })!;
+    }
+    for (let i = 0; i < 8; i++) {
+      if (i) await new Promise((r) => setTimeout(r, 3000));
+      const e = await accessEsim(keys, { orderNo: order.profileReference });
+      if (e) return updateOrder(order.id, { status: 'complete', esimReference: e.esimTranNo, iccid: e.iccid, packageReference: order.profileReference, error: '' })!;
+    }
+    return updateOrder(order.id, { error: 'eSIM Access is still preparing this eSIM. It is finished by itself as soon as it is ready.' })!;
+  } catch (e) {
+    const { error } = describeError(e);
+    // Once there is an order number the eSIM is paid for: a fault while reading it is never a refusal.
+    if (order.profileReference) return updateOrder(order.id, { error: `The eSIM is ordered, but it could not be read yet (${error}). It is tried again by itself.` })!;
+    if (isFirstyError(e) && e.unknownOutcome) return updateOrder(order.id, { status: 'ordering', error: `No answer from eSIM Access (${error}). It is asked again by itself and does not order twice.` })!;
+    return updateOrder(order.id, { status: 'failed', error })!;
+  }
+}
+
+/** Which plans can be added to this eSIM: at Firsty any of its type, at eSIM Access only those it lists for it. */
+export async function addableTo(order: FirstyOrder): Promise<(o: { esimVariant: string; planReference: string }) => boolean> {
+  if (order.esimVariant !== ACCESS_VARIANT) return (o) => o.esimVariant === order.esimVariant;
+  const list = await accessTopUps(accessKeys(), order.iccid);
+  return (o) => o.esimVariant === ACCESS_VARIANT && list.has(o.planReference);
+}
+
 async function placePackage(order: FirstyOrder): Promise<FirstyOrder> {
   try {
     const res: any = await client().request('POST', `/profiles/${order.profileReference}/esims/${order.esimReference}/packages`, {
@@ -432,18 +505,36 @@ async function placePackage(order: FirstyOrder): Promise<FirstyOrder> {
  * to this one purchase: repeating it with the same two never adds the plan twice.
  */
 export async function addPlan(order: FirstyOrder, planReference: string, key: string, reference: string): Promise<void> {
+  if (order.esimVariant === ACCESS_VARIANT) {
+    // It knows a repeat by the key, so there is nothing to look up first.
+    await accessTopUp(accessKeys(), order.esimReference, planReference, key);
+    usage.delete(order.id);
+    return;
+  }
   // An earlier try may have gone through although no answer came. When that cannot be looked up, nothing is sent.
   if ((await packagesOf(order)).some((p) => p.externalTransactionId === reference)) return;
   await client().request('POST', `/profiles/${order.profileReference}/esims/${order.esimReference}/packages`, { idempotencyKey: key, body: { planReference, externalTransactionId: reference } });
   usage.delete(order.id);
 }
 
-/** End an eSIM at Firsty, for good. Refused when a phone already has it, unless Firsty says it has ended. */
+const ON_A_PHONE = 'This eSIM has been installed on a phone, so it is not cancelled. Decline the request, or refund the payment by hand.';
+
+/** End an eSIM at its supplier, for good. Refused when a phone already has it, unless the supplier says it has ended. */
 export async function terminateEsim(order: FirstyOrder): Promise<void> {
+  if (order.esimVariant === ACCESS_VARIANT) {
+    const e = await accessEsim(accessKeys(), { esimTranNo: order.esimReference });
+    if (!e) throw new InputError('eSIM Access does not show this eSIM just now. Try again in a minute.');
+    if (!e.ended) {
+      if (!e.untouched) throw new InputError(ON_A_PHONE);
+      await accessCancel(accessKeys(), order.esimReference); // the cost goes back to the balance
+    }
+    updateOrder(order.id, { terminatedAt: order.terminatedAt || new Date().toISOString() });
+    return;
+  }
   const path = `/profiles/${order.profileReference}/esims/${order.esimReference}`;
   const d = ((await client().request('GET', path)) as any)?.data || {};
   if (String(d.lifecycleStatus).toLowerCase() !== 'terminated') {
-    if (order.installedAt || order.activatedAt || /install|enable|disable|delete/i.test(String(d.status || '')) || String(d.lifecycleStatus).toLowerCase() === 'active') throw new InputError('This eSIM has been installed on a phone, so it is not cancelled. Decline the request, or refund the payment by hand.');
+    if (order.installedAt || order.activatedAt || /install|enable|disable|delete/i.test(String(d.status || '')) || String(d.lifecycleStatus).toLowerCase() === 'active') throw new InputError(ON_A_PHONE);
     await client().request('PATCH', `${path}/lifecycle`, { body: { operation: 'terminate' } });
   }
   updateOrder(order.id, { terminatedAt: order.terminatedAt || new Date().toISOString() });
@@ -454,6 +545,7 @@ export async function retryOrder(id: string): Promise<FirstyOrder> {
   const order = getOrder(id);
   if (!order) throw new InputError('Order not found.');
   if (order.status === 'ordering') return placeEsim(order);
+  if (order.status === 'esim_ordered' && order.esimVariant === ACCESS_VARIANT) return placeAccess(order);
   if (order.status === 'esim_ordered') {
     // The package may have gone through although we saw an error: look first.
     const have = await packagesOf(order).catch(() => []);
@@ -479,6 +571,10 @@ export interface PackageInfo {
 }
 
 export async function packagesOf(order: FirstyOrder): Promise<PackageInfo[]> {
+  if (order.esimVariant === ACCESS_VARIANT) {
+    const e = await accessEsim(accessKeys(), { esimTranNo: order.esimReference });
+    return e ? [accessPackage(order, e)] : [];
+  }
   const res: any = await client().request('GET', `/profiles/${order.profileReference}/esims/${order.esimReference}/packages`, { query: { limit: 100 } });
   const rows = Array.isArray(res?.data?.packages) ? res.data.packages : [];
   return rows.map((p: any) => ({
@@ -492,6 +588,12 @@ export async function packagesOf(order: FirstyOrder): Promise<PackageInfo[]> {
     expiresAt: String(p?.expiresAt || ''),
   }));
 }
+
+/** eSIM Access counts everything on an eSIM as one, with a delay of two or three hours. */
+const accessPackage = (order: FirstyOrder, e: AccessEsim): PackageInfo => {
+  const left = Math.max(0, e.total - e.used);
+  return { packageReference: order.packageReference, externalTransactionId: '', planReference: order.planReference, status: e.status, total: amount({ unit: 'mb', count: e.total }), remaining: amount({ unit: 'mb', count: left }), left: e.total > 0 ? left / e.total : null, expiresAt: e.expiresAt };
+};
 
 // For the customer pages, which anyone can reload as often as they like: Firsty is asked once a minute per eSIM.
 const usage = new Map<string, { at: number; packages: Promise<PackageInfo[]> }>();
@@ -523,19 +625,27 @@ export interface Handover {
   packages: PackageInfo[];
 }
 
-/** Everything the customer needs to install the eSIM, read from Firsty now. */
+/** Everything the customer needs to install the eSIM, read from its supplier now. */
 export async function getHandover(id: string): Promise<Handover> {
   const order = getOrder(id);
   if (!order) throw new InputError('Order not found.');
   if (!order.profileReference || !order.esimReference) throw new InputError('This order has no eSIM yet.');
 
-  const res: any = await client().request('GET', `/profiles/${order.profileReference}/esims/${order.esimReference}`);
-  const d = res?.data || {};
+  let d: any;
+  let packages: PackageInfo[];
+  if (order.esimVariant === ACCESS_VARIANT) {
+    const e = await accessEsim(accessKeys(), { esimTranNo: order.esimReference });
+    d = e ? { activationCode: e.ended ? '' : e.activationCode, status: e.onPhone, lifecycleStatus: e.status, iccid: e.iccid } : {};
+    packages = e ? [accessPackage(order, e)] : [];
+  } else {
+    const res: any = await client().request('GET', `/profiles/${order.profileReference}/esims/${order.esimReference}`);
+    d = res?.data || {};
+    packages = await packagesOf(order).catch(() => []);
+  }
   const activationCode = String(d.activationCode || '');
   // LPA:1$<SM-DP+ address>$<matching ID>
   const parts = activationCode.split('$');
   const carddata = encodeURIComponent(activationCode);
-  const packages = await packagesOf(order).catch(() => []);
 
   return {
     order: publicOrder(order),

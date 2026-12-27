@@ -2,10 +2,11 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { FaSpinner } from 'react-icons/fa';
+import HeroPictures, { type HeroView } from './HeroPictures';
 
 interface Place { code: string; name: string; popular: boolean; href: string }
 interface Picture { id: string; place: string; shown: boolean; url: string; createdAt: string }
-interface View { ready: boolean; model: string; today: number; most: number; places: Place[]; pictures: Picture[] }
+interface View { ready: boolean; model: string; today: number; most: number; places: Place[]; pictures: Picture[]; hero: HeroView }
 
 /** Pictures for the destinations' pages: choose places, let Gemini make them, look, approve. */
 export default function Pictures() {
@@ -15,7 +16,9 @@ export default function Pictures() {
   const [search, setSearch] = useState('');
   const [running, setRunning] = useState<{ name: string; at: number; of: number } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [heroBusy, setHeroBusy] = useState('');
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const [heroNote, setHeroNote] = useState<{ ok: boolean; text: string } | null>(null);
   const stop = useRef(false);
 
   useEffect(() => {
@@ -73,6 +76,15 @@ export default function Pictures() {
     setNote(error ? { ok: false, text: error } : { ok: true, text: { show: `The picture is on the page of ${name}.`, hide: `The page of ${name} has no picture now.`, delete: 'Deleted.' }[action]! });
   };
 
+  const heroSend = async (body: { id?: string }, said: string) => {
+    setBusy(true);
+    setHeroBusy(body.id || '');
+    const error = await send(body);
+    setBusy(false);
+    setHeroBusy('');
+    setHeroNote(error ? { ok: false, text: error } : { ok: true, text: said });
+  };
+
   if (!view) return note ? <p role="alert" className="text-sm text-red-300">{note.text}</p> : <p className="flex items-center gap-2 text-sm text-text-secondary"><FaSpinner className="animate-spin" aria-hidden /> Reading the pictures…</p>;
 
   const has = (code: string) => view.pictures.some((p) => p.place === code);
@@ -105,13 +117,17 @@ export default function Pictures() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="heading-xl">Destination pictures</h1>
-        <p className="text-sm text-text-secondary">Google’s Nano Banana draws a picture for a destination’s page. Nothing is in the store until you approve it. Check that the place looks right: these pictures are invented, and the page says they are made with AI.</p>
+        <h1 className="heading-xl">Pictures</h1>
+        <p className="text-sm text-text-secondary">Google’s Nano Banana draws them. Check that a place looks right: these pictures are invented, and the store says they are made with AI.</p>
       </div>
       {!view.ready && <p className="rounded border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-200">Add your Gemini API key first: <a className="underline text-text-primary" href="/admin/settings#gemini">Settings, Google Gemini</a>.</p>}
 
+      <HeroPictures hero={view.hero} locked={locked} busy={heroBusy} send={heroSend} />
+      <p role="status" className={`text-sm ${heroNote?.ok ? 'text-emerald-300' : 'text-red-300'}`}>{heroNote?.text}</p>
+
       <section className="card-dark space-y-4">
-        <h2 className="heading-md">Make pictures</h2>
+        <h2 className="heading-md">Pictures for destinations</h2>
+        <p className="text-sm text-text-secondary">One for the top of a destination’s own page. Nothing is there until you approve it.</p>
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" className="btn-secondary" disabled={locked} onClick={() => setChosen(missing.filter((p) => p.popular).map((p) => p.code))}>Popular without a picture ({missing.filter((p) => p.popular).length})</button>
           <button type="button" className="btn-secondary" disabled={locked} onClick={() => setChosen(missing.map((p) => p.code))}>All without a picture ({missing.length})</button>

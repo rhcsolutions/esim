@@ -8,7 +8,7 @@ A standalone Next.js app (App Router, React 19, TypeScript 7, Tailwind 4) that s
 
 ## Hard rules
 
-- **Never order, charge or register anything against live Firsty or Stripe while testing.** With live settings every eSIM order is real and paid, and every checkout a real charge. The same goes for Gemini: each picture is charged, and nothing asks for one by itself or tries again. Test on a private copy (`ESIM_DATA_DIR` pointing at a scratch folder) with made-up settings and a stand-in that answers Firsty, Stripe, Revolut, Brevo, Telegram and Gemini. A Firsty test account holds 25 eSIMs in all: never order in a loop or a test suite.
+- **Never order, charge or register anything against live Firsty or Stripe while testing.** With live settings every eSIM order is real and paid, and every checkout a real charge. The same goes for eSIM Access, which has no test account at all: every order, top-up and cancellation there is real. And for Gemini: each picture is charged. Only the front page’s pictures are asked for by themselves (`heroTick()`, at the owner’s wish), with at most 16 tries a set; nothing else asks for one by itself or tries again. Test on a private copy (`ESIM_DATA_DIR` pointing at a scratch folder) with made-up settings and a stand-in that answers Firsty, eSIM Access, Stripe, Revolut, Brevo, Telegram and Gemini. A Firsty test account holds 25 eSIMs in all: never order in a loop or a test suite.
 - **No `.env` files.** Every setting and secret is a row in the `settings` table of `data/esim.db`, read with `getSecret()` (`src/lib/settings.ts`) and edited on `/admin/settings` (`src/lib/settings-fields.ts` is the one list of editable fields). Secret fields are text inputs masked with `.adm-secret-mask`, never `type="password"` (browsers would autofill them), and are never sent back to the page whole: only their first and last 4 characters (`secretEnds()`), and nothing of one shorter than 16.
 - **Cost prices and the price multiplier stay in the database** (`rate_card` table, `PRICE_MULTIPLIER`), and so do the prices set from the market (`market_targets`), which go before the multiplier. This repository is public: never write them in code, tests, docs or a commit message.
 - **npm only**, one `package-lock.json`. The build-time packages (TypeScript, Tailwind) are in `dependencies` on purpose: the server installs and builds by itself, whatever mode npm runs in.
@@ -31,6 +31,7 @@ A standalone Next.js app (App Router, React 19, TypeScript 7, Tailwind 4) that s
 | Plans as products in Stripe | `productsTick()` in `src/lib/firsty/payments.ts` |
 | The move from rhcsolutions.com | `src/lib/main-site.ts`, `src/app/api/setup/*`, `src/app/admin/enter` |
 | Firsty, orders, gift codes, payments, alerts, report | `src/lib/firsty/*` |
+| eSIM Access, the second supplier: client, keys, alerts by a secret address | `src/lib/firsty/esimaccess.ts`, `src/lib/firsty/access.ts`, `src/app/api/esim/access-webhook/[token]` |
 | Currencies, exchange rates, business offer | `src/lib/fx.ts`, `src/lib/store-settings.ts` |
 | Rate card and pricing the catalogue | `src/lib/firsty/rate-card*.ts`, `priceCatalogue()` in `payments.ts` |
 | Version and checks on GitHub | `src/lib/github.ts` |
@@ -38,6 +39,7 @@ A standalone Next.js app (App Router, React 19, TypeScript 7, Tailwind 4) that s
 | Payment logos: follow the Payment methods page in Stripe, by currency | `src/lib/pay-methods.ts`, `public/pay`; the footer's one-colour set `public/pay-mono` is made by `node scripts/pay-mono.mjs` |
 | Name and logo of the store (eSIM Heimman) | `src/lib/brand.ts`, `public/logo.png`, its symbol `public/logo-mark.png` and the PNGs made from it; symbols of the same set in `public/icons` |
 | Prices of other stores, prices set from them, the comparison on the front page | `src/lib/firsty/market.ts`, `src/components/PriceCompare.tsx` |
+| Pictures at the top of the front page: ten for all year, ten new ones a month before each event, made and shown by themselves | `src/lib/hero-sets.ts` (scenes and days), `src/lib/hero.ts`, `src/components/HeroCarousel.tsx` |
 | Pictures of the destinations (Gemini, “Nano Banana”): made and approved by a super admin, files in `data/pictures` | `src/lib/gemini.ts`, `src/lib/place-pictures.ts`, `src/lib/place-prompt.ts`, `src/app/admin/(in)/pictures`, `src/app/pictures/[id]` |
 | Contact form: to the owner's Telegram with what we know about the customer, not stored | `src/app/(public)/contacts`, `contactOwner()` in `src/lib/firsty/register.ts` |
 | Store and public pages | `src/app/(public)/*`, `src/components/Store*.tsx`, `src/components/EsimRegister.tsx` |
@@ -67,6 +69,7 @@ A standalone Next.js app (App Router, React 19, TypeScript 7, Tailwind 4) that s
 - **The customer pays what the page showed.** The browser sends the price it displayed, the server works it out again, and a difference is answered 409. Prices are listed in one currency and converted with the ECB's rates; rates older than 10 days are not used.
 - **A Revolut delivery is only a hint**: the order is read from Revolut before anything is believed.
 - **Changing a Turnstile key turns the check on the admin sign-in off**, so a wrong key cannot lock the owner out.
+- **eSIM Access is one more eSIM type** (`ACCESS_VARIANT`), branched on in `src/lib/firsty/index.ts` only; everything else calls the same functions for both suppliers. It is used only while Firsty is live. It takes an order first and prepares the eSIM afterwards: such an order stays `esim_ordered` without an error to the owner, and `accessTick()` finishes it with the same number. Its answers are HTTP 200 even when it refuses, only listed plans can be added to an eSIM (`addableTo()`), and what a plan costs is shown to super admins only.
 - **Orders keep their idempotency keys**, a purchase orders exactly one eSIM (a company order is a batch: one payment, one purchase per worker), and the activation code is never stored: it is read from Firsty for each view of an install page.
 - **Firsty has no API for prices, the balance or invoices.** Its rate card is pasted by the owner, and prices are the owner's own list; money in the daily report is from our own records.
 - **Never answer 502 or 504 with a message.** The site is behind Cloudflare, which replaces the body of those answers with its own error page, so the visitor or the admin never sees why (seen on the live address, 2026-12-26). When another service (Firsty, Stripe, the main site) failed, answer **424** with the JSON message.

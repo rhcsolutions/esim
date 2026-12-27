@@ -2,11 +2,13 @@ import { NextResponse } from 'next/server';
 import { superOf } from '@/lib/auth';
 import { getOverview } from '@/lib/firsty';
 import { connectCrm } from '@/lib/crm';
+import { connectAccess } from '@/lib/firsty/access';
 import { sendTelegram, telegramChats, testEmail } from '@/lib/firsty/notify';
 import { testRevolut, testStripe } from '@/lib/firsty/payments';
 import { checkGemini } from '@/lib/gemini';
 import { githubView } from '@/lib/github';
 import { pictureModel } from '@/lib/place-pictures';
+import { heroWake } from '@/lib/hero';
 import { getSecret } from '@/lib/settings';
 import { currentRates } from '@/lib/store-settings';
 import { testTurnstile } from '@/lib/turnstile';
@@ -30,6 +32,7 @@ const TESTS: Record<string, () => Promise<string>> = {
     const o = await getOverview(true);
     return said({ ok: o.connected, error: o.error || 'Firsty is not connected.' }, `Connected to the ${o.mode === 'live' ? 'Live' : 'Test'} account.`);
   },
+  esimaccess: connectAccess,
   store: async () => {
     const r = currentRates();
     return said({ ok: !!r, error: 'There are no exchange rates yet: the store shows prices in its own currency only.' }, `Exchange rates of ${r?.day}, from the European Central Bank.`);
@@ -37,7 +40,7 @@ const TESTS: Record<string, () => Promise<string>> = {
   stripe: async () => (await testStripe(), 'Stripe accepts the key.'),
   revolut: async () => (await testRevolut(), 'Revolut accepts the key.'),
   zoho: connectCrm,
-  gemini: async () => (await checkGemini(getSecret('GEMINI_API_KEY'), pictureModel()), 'Google knows the key and the model.'),
+  gemini: async () => (await checkGemini(getSecret('GEMINI_API_KEY'), pictureModel()), heroWake(), 'Google knows the key and the model.'),
   email: async () => said(await testEmail(), 'A test email is on its way to you.'),
   telegram: async () => said(await sendTelegram('eSIM: Telegram alerts work.'), 'A test message was sent to Telegram.'),
   turnstile: async () => said(await testTurnstile(), 'Cloudflare knows the secret key. The site key is tried whenever the public form is opened.'),

@@ -249,7 +249,7 @@ export default function Payments({ isSuper, variants, staticPlans, onOrdered }: 
             <div key={c.id} className="rounded border border-amber-500/30 bg-amber-500/10 p-3 space-y-2" data-cancel={c.id}>
               <div className="text-text-primary font-medium">{c.name} <span className="font-normal text-text-secondary">· {c.price}</span></div>
               <div className="text-text-secondary break-all">{c.email} · {c.plan} · asked {when(c.askedAt)}</div>
-              <p className="text-text-secondary">{c.installed ? 'It has been installed on a phone since they asked, so it cannot be cancelled.' : 'Cancelling ends the eSIM at Firsty for good, then refunds the customer. Firsty does not say it gives its price back to you.'}</p>
+              <p className="text-text-secondary">{c.installed ? 'It has been installed on a phone since they asked, so it cannot be cancelled.' : 'Cancelling ends the eSIM at its supplier for good, then refunds the customer. eSIM Access gives its price back to you; Firsty does not say it does.'}</p>
               {isSuper && (
                 <div className="flex flex-wrap gap-2">
                   {!c.installed && (asking === c.id ? (
@@ -345,7 +345,7 @@ export default function Payments({ isSuper, variants, staticPlans, onOrdered }: 
             {pick.paid && (
               <label className="flex items-start gap-3 rounded border border-red-500/30 bg-red-500/10 p-3 text-text-primary">
                 <input id="firsty-offer-paid" type="checkbox" className="mt-1" checked={paid} onChange={(e) => setPaid(e.target.checked)} />
-                <span>Each sale of this plan orders a real eSIM, charged to our Firsty balance.</span>
+                <span>Each sale of this plan orders a real eSIM, charged to our balance at the supplier.</span>
               </label>
             )}
             <div className="flex flex-wrap gap-2">

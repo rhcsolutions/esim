@@ -13,7 +13,8 @@ import { canBuy, termsDue, type Customer } from '../customers';
 import { database, inTransaction } from '../db';
 import { businessPrice, CURRENCIES } from '../fx';
 import { businessOffer, priceIn, storeCurrencies } from '../store-settings';
-import { addPlan, client, describeError, InputError, lookupPlan, orderEsim, plansFor, REAL_VARIANT, retryOrder, terminateEsim, type FirstyOrder } from './index';
+import { ACCESS_VARIANT, addableTo, addPlan, client, describeError, InputError, lookupPlan, orderEsim, plansFor, REAL_VARIANT, retryOrder, supplierOf, terminateEsim, type FirstyOrder } from './index';
+import { accessReady } from './access';
 import { isFirstyError } from './client';
 import { COUNTRY_CODES, REGIONS } from './countries';
 import { placePath } from '@/lib/destinations';
@@ -58,7 +59,9 @@ import {
   type Offer,
   type Provider,
   type Purchase,
+  unfinishedOrders,
 } from './store';
+import { announceOrder } from './report';
 import { sendCancelAnswer, sendInstallEmail, sendPlanAddedEmail } from './email';
 import crypto from 'crypto';
 import { alertOwner, siteUrl } from './notify';
@@ -239,7 +242,7 @@ export async function makeOffer(
   if (amount < MIN_AMOUNT || amount > MAX_AMOUNT) throw new InputError('The price has to be between 1.00 and 10,000.00.');
   const found = await lookupPlan(raw.esimVariant, raw.planReference);
   if (!found) throw new InputError('Choose one of the listed plans.');
-  if (found.variant.paid && raw.confirmPaid !== true) throw new InputError('Confirm that each sale orders a real eSIM, paid from the Firsty balance.');
+  if (found.variant.paid && raw.confirmPaid !== true) throw new InputError('Confirm that each sale orders a real eSIM, paid from our balance at the supplier.');
   return createOffer({
     createdBy: by,
     mode: client().describe().mode,
@@ -331,7 +334,7 @@ export interface PublicOffer {
 export function offersIn(currency: string): PublicOffer[] {
   const mode = client().describe().mode;
   return listOffers()
-    .filter((o) => o.active && o.mode === mode)
+    .filter((o) => o.active && o.mode === mode && (o.esimVariant !== ACCESS_VARIANT || accessReady()))
     .flatMap((o) => {
       const amount = priceIn(o.amount, o.currency, currency);
       return amount === null ? [] : [{ id: o.id, destination: o.destination, name: o.planName, summary: o.planSummary, megabytes: o.megabytes, days: o.days, coverage: o.coverage, amount, currency }];
@@ -413,7 +416,10 @@ export async function startPurchase(raw: { offerId?: unknown; provider?: unknown
   const amount = priceIn(offer.amount, offer.currency, currency);
   if (amount === null || amount !== Number(raw.amount)) return { ok: false, status: 409, message: PRICE_MOVED };
 
-  // Never take money for a plan Firsty no longer lists.
+  // eSIM Access adds only some plans to an eSIM. Asked before any money is taken.
+  if (esim?.esimVariant === ACCESS_VARIANT && !(await addableTo(esim).then((fits) => fits(offer), () => false))) return { ok: false, status: 424, message: 'No plan can be added to this eSIM.' };
+
+  // Never take money for a plan the supplier no longer lists.
   const found = await lookupPlan(offer.esimVariant, offer.planReference).catch(() => null);
   if (!found) return { ok: false, status: 424, message: 'This plan is not on sale right now. Choose another one.' };
 
@@ -583,7 +589,7 @@ export async function startBatch(
   const unit = businessPrice(listed, workers.length, shop.business.from, shop.business.discount);
   const amount = unit * workers.length;
   if (amount !== Number(raw.amount)) return no(409, PRICE_MOVED);
-  if (!(await lookupPlan(offer.esimVariant, offer.planReference).catch(() => null))) return no(424, 'Firsty does not offer this plan right now. Choose another one, or try again later.');
+  if (!(await lookupPlan(offer.esimVariant, offer.planReference).catch(() => null))) return no(424, `${supplierOf(offer.esimVariant)} does not offer this plan right now. Choose another one, or try again later.`);
 
   // The limit is checked and used in one step, so two orders at once cannot both take the last of it.
   const batch = inTransaction(() => {
@@ -763,7 +769,7 @@ function refunded(t: Target, total: number): Work {
     void (await alertOwner(`Refunded ${money(total, t.row.currency)}: ${label(t)}`, [
       `Plan: ${t.row.planName}`,
       `Paid: ${money(t.row.amount, t.row.currency)}`,
-      'A refund does not cancel an eSIM. If it should stop working, cancel it in the Firsty partner area.',
+      'A refund does not cancel an eSIM. If it should stop working, cancel it at its supplier.',
     ]));
 }
 
@@ -842,7 +848,7 @@ export async function refundPurchase(id: string, by: string): Promise<Purchase> 
     throw new InputError(`Not refunded. ${reason(e, p.provider)}`);
   }
   const done = updatePurchase(id, { refundedAt: new Date().toISOString() })!;
-  await alertOwner(`Refunded ${money(p.amount, p.currency)} to ${p.name}`, [`Customer: ${who(p)}`, `Plan: ${p.planName}`, `By: ${by}`, p.orderId ? 'A refund does not cancel the eSIM. If it should stop working, cancel it in the Firsty partner area.' : 'No eSIM was ordered for this payment.', payLink(p)]);
+  await alertOwner(`Refunded ${money(p.amount, p.currency)} to ${p.name}`, [`Customer: ${who(p)}`, `Plan: ${p.planName}`, `By: ${by}`, p.orderId ? 'A refund does not cancel the eSIM. If it should stop working, cancel it at its supplier.' : 'No eSIM was ordered for this payment.', payLink(p)]);
   return done;
 }
 
@@ -891,13 +897,15 @@ export async function fulfilPurchase(id: string, by: string, quiet = false): Pro
 
   if (order.status !== 'complete') {
     const purchase = updatePurchase(id, { status: 'paid', orderId: order.id, error: order.error || 'The eSIM order is not finished.' })!;
+    if (stillComing(order)) return { purchase, order, emailed: false };
     const topUp = /top-up|balance|payment/i.test(order.error);
-    await tell(`PAID, BUT NO eSIM for ${before.name}${topUp ? ': the Firsty balance needs a top-up' : ''}`, [
+    const from = supplierOf(order.esimVariant);
+    await tell(`PAID, BUT NO eSIM for ${before.name}${topUp ? `: the ${from} balance needs a top-up` : ''}`, [
       `Customer: ${who(before)}`,
       `Plan: ${before.planName}`,
       `Paid: ${money(before.amount, before.currency)}`,
-      `Firsty said: ${order.error || 'no answer yet'}`,
-      topUp ? 'Add credit in the Firsty partner area, then press “Order the eSIM” on the payment.' : 'Press “Order the eSIM” on the payment, or refund it there.',
+      `${from} said: ${order.error || 'no answer yet'}`,
+      topUp ? `Add credit at ${from}, then press “Order the eSIM” on the payment.` : 'Press “Order the eSIM” on the payment, or refund it there.',
       payLink(before),
       `Payments: ${siteUrl()}/admin`,
     ]);
@@ -909,13 +917,50 @@ export async function fulfilPurchase(id: string, by: string, quiet = false): Pro
   await tell(`Paid ${money(before.amount, before.currency)}: ordered for ${before.name}`, [
     `Customer: ${who(before)}`,
     `Plan: ${before.planName}`,
-    `Type: ${order.esimVariant === 'sandbox' ? 'sandbox eSIM, cannot be installed on a phone' : 'real eSIM, paid from the Firsty balance'} (${order.mode === 'live' ? 'Live' : 'Test'})`,
+    `Type: ${order.esimVariant === 'sandbox' ? 'sandbox eSIM, cannot be installed on a phone' : `real eSIM, paid from the ${supplierOf(order.esimVariant)} balance`} (${order.mode === 'live' ? 'Live' : 'Test'})`,
     order.iccid ? `ICCID: ${order.iccid}` : '',
     sent.ok ? 'The install email was sent.' : 'The install email could NOT be sent: send it from Install details on the order.',
     payLink(purchase),
     `Orders: ${siteUrl()}/admin`,
   ]);
   return { purchase, order, emailed: !!sent.ok };
+}
+
+// eSIM Access takes an order and prepares the eSIM afterwards. That is no fault,
+// so the owner hears of it only when it takes long, and once.
+const LATE_MS = 15 * 60_000;
+const A = globalThis as unknown as { __esimAccessLate?: Set<string>; __esimAccessBusy?: boolean };
+function stillComing(order: FirstyOrder): boolean {
+  if (order.esimVariant !== ACCESS_VARIANT || (order.status !== 'ordering' && order.status !== 'esim_ordered')) return false;
+  if (Date.now() - Date.parse(order.createdAt) < LATE_MS) return true;
+  const told = (A.__esimAccessLate ??= new Set());
+  if (told.has(order.id)) return true;
+  told.add(order.id);
+  return false;
+}
+
+/** Finishes orders at eSIM Access that were still being prepared, or got no answer. The same order is asked for, never a new one. */
+export async function accessTick(now = Date.now()): Promise<void> {
+  if (A.__esimAccessBusy || !accessReady()) return;
+  // An order being placed right now is touched within its first minute.
+  const waiting = unfinishedOrders(ACCESS_VARIANT, new Date(now - 90_000).toISOString()).filter((o) => now - Date.parse(o.createdAt) < 2 * 86_400_000);
+  if (!waiting.length) return;
+  A.__esimAccessBusy = true;
+  try {
+    for (const o of waiting) {
+      const paid = purchasesOfOrder(o.id).find((p) => p.status === 'paid' && p.orderId === o.id && !p.extendsOrder);
+      if (paid) {
+        await fulfilPurchase(paid.id, 'eSIM Access clock').catch((e) => console.error('[esim access]', e instanceof Error ? e.message : e));
+        continue;
+      }
+      const done = await retryOrder(o.id);
+      if (stillComing(done)) continue;
+      await announceOrder(done);
+      if (done.status === 'complete' && done.source !== 'admin' && !done.emailedAt && done.customerEmail) await sendInstallEmail(done.id).catch(() => null);
+    }
+  } finally {
+    A.__esimAccessBusy = false;
+  }
 }
 
 /** A paid plan for an eSIM the customer already has. The purchase is already claimed. */
@@ -940,7 +985,7 @@ async function fulfilExtension(p: Purchase): Promise<{ purchase: Purchase; order
 
 // ------------------------------ Cancelling ---------------------------------
 // A customer can ask to cancel an eSIM they paid for and have not installed.
-// The owner decides: Firsty does not give the cost of an ended eSIM back.
+// The owner decides: Firsty does not give the cost of an ended eSIM back; eSIM Access does.
 
 /** What would be given back when this eSIM is cancelled. Empty: it cannot be cancelled here. */
 export function cancellable(order: FirstyOrder): Purchase[] {
@@ -953,7 +998,7 @@ export async function askCancel(orderId: string, me: Customer): Promise<string> 
   const order = extendable(orderId, me);
   const paid = order ? cancellable(order) : [];
   if (!order || !paid.length || !claimCancel(order.id, [''], 'asked')) return 'This eSIM cannot be cancelled here. Contact us and we will help.';
-  await alertOwner(`Cancellation asked by ${me.name}`, [`Customer: ${me.name} (${me.email})`, `Plan: ${paid.map((p) => p.planName).join(' + ')}`, `Paid: ${paid.map((p) => money(p.amount, p.currency)).join(' + ')}`, 'No phone has installed it, as far as Firsty has told us.', 'Cancel and refund, or decline:', `${siteUrl()}/admin#firsty-payments`]);
+  await alertOwner(`Cancellation asked by ${me.name}`, [`Customer: ${me.name} (${me.email})`, `Plan: ${paid.map((p) => p.planName).join(' + ')}`, `Paid: ${paid.map((p) => money(p.amount, p.currency)).join(' + ')}`, 'No phone has installed it, as far as we were told.', 'Cancel and refund, or decline:', `${siteUrl()}/admin#firsty-payments`]);
   return '';
 }
 

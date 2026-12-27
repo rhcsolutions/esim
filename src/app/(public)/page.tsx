@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { permanentRedirect } from 'next/navigation';
 import { BRAND } from '@/lib/brand';
+import HeroCarousel, { type Slide } from '@/components/HeroCarousel';
 import EsimRegister from '@/components/EsimRegister';
 import PriceCompare, { type CompareRow } from '@/components/PriceCompare';
 import PayLogos from '@/components/PayLogos';
@@ -14,6 +15,8 @@ import { dataSize } from '@/lib/destinations';
 import { currentCustomer } from '@/lib/customers';
 import { getLocale, getPathIn, getTranslator, getUrlLang } from '@/lib/i18n';
 import { jsonLd, ORGANIZATION, storeMetadata } from '@/lib/seo';
+import { heroNow } from '@/lib/hero';
+import { pictureUrl } from '@/lib/place-pictures';
 import { getSecret, publicUrl } from '@/lib/settings';
 import { businessOffer, getCurrency, priceIn, storeCurrencies } from '@/lib/store-settings';
 import { storefront } from '@/lib/storefront';
@@ -68,6 +71,16 @@ export default async function StorePage({ searchParams }: { searchParams: Promis
 
   const compare = comparison(offers, places, currency, locale);
   const business = businessOffer();
+  const slides: Slide[] = heroNow().map((h) => {
+    const p = places.find((x) => x.code === h.place);
+    return { src: pictureUrl(h.id), href: p?.href || '', name: p?.name || '', from: p?.from || '' };
+  });
+  const heading = (
+    <>
+      <h1>{t('Mobile data for your trip')}</h1>
+      <p className="rh-lead">{t('Choose a destination and your eSIM arrives by email, ready to install.')}</p>
+    </>
+  );
   const gift = (
     <section className="rh-band" id="gift">
       <div className="rh-wrap rh-split">
@@ -82,10 +95,10 @@ export default async function StorePage({ searchParams }: { searchParams: Promis
       <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd({ '@context': 'https://schema.org', '@graph': [ORGANIZATION(), { '@type': 'WebSite', name: BRAND, url: publicUrl(), inLanguage: locale, publisher: { '@id': `${publicUrl()}/#org` } }] })} />
       {/* Someone who arrives with a code came to use it. */}
       {code && gift}
+      {slides.length > 0 && <HeroCarousel slides={slides}>{heading}</HeroCarousel>}
       <section className="rh-page">
         <div className="rh-wrap">
-          <h1>{t('Mobile data for your trip')}</h1>
-          <p className="rh-lead">{t('Choose a destination and your eSIM arrives by email, ready to install.')}</p>
+          {!slides.length && heading}
           {!(await currentCustomer()) && <div className="rh-card rh-join"><p>{t('First your account, then the destination and plan. After paying you get the QR code on screen and by email.')}</p><a className="rh-btn rh-btn-pri" href="/account/register?next=%2F">{t('Create my account')}</a></div>}
           {places.length > 0 && <StoreBrowse places={places} />}
         </div>
