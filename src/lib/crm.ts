@@ -18,7 +18,7 @@ import { currentRates } from './store-settings';
 import { createZoho, ZOHO_BATCH } from './zoho';
 
 type Kind = 'contact' | 'deal';
-interface Row { remoteId: string; hash: string; error: string; retryAt: number }
+interface Row { remoteId: string; hash: string; error: string; retryAt: number; made: boolean }
 const MODULE: Record<Kind, string> = { contact: 'Contacts', deal: 'Deals' };
 const HOUR = 3600_000;
 
@@ -33,13 +33,15 @@ function db(): Db {
     hash TEXT NOT NULL DEFAULT '',
     error TEXT NOT NULL DEFAULT '',
     retry_at INTEGER NOT NULL DEFAULT 0,
+    made INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (kind, local_id)
   )`);
+  if (!(d.prepare('PRAGMA table_info(crm_sync)').all() as { name: string }[]).some((c) => c.name === 'made')) d.exec('ALTER TABLE crm_sync ADD COLUMN made INTEGER NOT NULL DEFAULT 0');
   return (ready = d);
 }
-const rowsOf = (kind: Kind) => new Map<string, Row>((db().prepare('SELECT * FROM crm_sync WHERE kind = ?').all(kind) as any[]).map((r) => [r.local_id, { remoteId: r.remote_id, hash: r.hash, error: r.error, retryAt: Number(r.retry_at) }]));
+const rowsOf = (kind: Kind) => new Map<string, Row>((db().prepare('SELECT * FROM crm_sync WHERE kind = ?').all(kind) as any[]).map((r) => [r.local_id, { remoteId: r.remote_id, hash: r.hash, error: r.error, retryAt: Number(r.retry_at), made: !!r.made }]));
 const save = (kind: Kind, id: string, r: Row) =>
-  db().prepare('INSERT INTO crm_sync (kind, local_id, remote_id, hash, error, retry_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(kind, local_id) DO UPDATE SET remote_id = excluded.remote_id, hash = excluded.hash, error = excluded.error, retry_at = excluded.retry_at').run(kind, id, r.remoteId, r.hash, r.error, r.retryAt);
+  db().prepare('INSERT INTO crm_sync (kind, local_id, remote_id, hash, error, retry_at, made) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(kind, local_id) DO UPDATE SET remote_id = excluded.remote_id, hash = excluded.hash, error = excluded.error, retry_at = excluded.retry_at, made = excluded.made').run(kind, id, r.remoteId, r.hash, r.error, r.retryAt, Number(r.made));
 
 const g = globalThis as unknown as { __esimZoho?: ReturnType<typeof createZoho>; __esimCrm?: { busy: boolean; waitUntil: number; error: string } };
 const zoho = () => (g.__esimZoho ??= createZoho({ region: () => getSecret('ZOHO_REGION') || 'eu', clientId: () => getSecret('ZOHO_CLIENT_ID'), clientSecret: () => getSecret('ZOHO_CLIENT_SECRET'), refreshToken: () => getSecret('ZOHO_REFRESH_TOKEN') }));
@@ -78,7 +80,7 @@ function dealRecord(p: Purchase, amount: number): Record<string, unknown> {
 
 // ---- Sending
 
-interface Job { id: string; hash: string; record: Record<string, unknown>; remoteId: string }
+interface Job { id: string; hash: string; record: Record<string, unknown>; remoteId: string; made: boolean }
 const hashOf = (v: unknown) => crypto.createHash('sha256').update(JSON.stringify(v)).digest('hex').slice(0, 32);
 
 async function push(kind: Kind, jobs: Job[], unique: string): Promise<void> {
@@ -86,11 +88,14 @@ async function push(kind: Kind, jobs: Job[], unique: string): Promise<void> {
     for (let i = 0; i < list.length; i += ZOHO_BATCH) {
       const part = list.slice(i, i + ZOHO_BATCH);
       const done = known ? await zoho().update(MODULE[kind], part.map((j) => ({ ...j.record, id: j.remoteId }))) : await zoho().upsert(MODULE[kind], part.map((j) => j.record), unique);
+      // Where they came from is only said of new contacts: one that was there keeps its own source.
+      const fresh = kind === 'contact' && !known ? done.filter((r) => r.made) : [];
+      if (fresh.length) await zoho().update('Contacts', fresh.map((r) => ({ id: r.id, Lead_Source: 'eSIM store' }))).catch(() => null);
       part.forEach((j, n) => {
         const r = done[n];
         // A record deleted in Zoho by hand is made again the next time.
         const lost = known && !r.id && r.error.startsWith('INVALID_DATA');
-        save(kind, j.id, r.id ? { remoteId: r.id, hash: j.hash, error: '', retryAt: 0 } : { remoteId: lost ? '' : j.remoteId, hash: '', error: r.error, retryAt: Date.now() + (lost ? 0 : HOUR) });
+        save(kind, j.id, r.id ? { remoteId: r.id, hash: j.hash, error: '', retryAt: 0, made: known ? j.made : r.made } : { remoteId: lost ? '' : j.remoteId, hash: '', error: r.error, retryAt: Date.now() + (lost ? 0 : HOUR), made: j.made });
       });
     }
   };
@@ -107,7 +112,8 @@ async function round(now: number): Promise<void> {
   // Leaving comes first, and also happens while the sending is switched off.
   for (const [id, r] of rowsOf('contact')) {
     if (alive.has(id)) continue;
-    if (r.remoteId) await zoho().remove('Contacts', r.remoteId);
+    // A contact the owner had before the store is theirs: it is never deleted from here.
+    if (r.remoteId && r.made) await zoho().remove('Contacts', r.remoteId);
     db().prepare("DELETE FROM crm_sync WHERE kind = 'contact' AND local_id = ?").run(id);
   }
   if (!crmOn()) return;
@@ -118,7 +124,7 @@ async function round(now: number): Promise<void> {
     const record = contactRecord(c);
     const hash = hashOf(record);
     const r = contacts.get(c.id);
-    return due(r, hash, now) ? [{ id: c.id, hash, remoteId: r?.remoteId || '', record: r?.remoteId ? record : { ...record, Lead_Source: 'eSIM store' } }] : [];
+    return due(r, hash, now) ? [{ id: c.id, hash, remoteId: r?.remoteId || '', made: !!r?.made, record }] : [];
   }), 'Email');
 
   const sent = rowsOf('contact');
@@ -133,10 +139,10 @@ async function round(now: number): Promise<void> {
     const hash = `${stage(p)}|${contact || r?.hash.split('|')[1] || ''}`;
     if (!due(r, hash, now)) return [];
     const change = { Stage: stage(p), ...(contact ? { Contact_Name: { id: contact } } : {}) };
-    if (r?.remoteId) return [{ id: p.id, hash, remoteId: r.remoteId, record: change }];
+    if (r?.remoteId) return [{ id: p.id, hash, remoteId: r.remoteId, made: r.made, record: change }];
     // The amount is worked out once, with the rates of that day.
     const amount = inCrmCurrency(p.amount, p.currency, to, rates);
-    return amount === null ? [] : [{ id: p.id, hash, remoteId: '', record: { ...dealRecord(p, amount), ...change } }];
+    return amount === null ? [] : [{ id: p.id, hash, remoteId: '', made: false, record: { ...dealRecord(p, amount), ...change } }];
   }), 'Deal_Name');
 }
 
@@ -161,6 +167,8 @@ export async function crmTick(now = Date.now()): Promise<void> {
 export async function connectCrm(): Promise<string> {
   const code = getSecret('ZOHO_GRANT_CODE');
   if (code) {
+    // The region is found, not trusted: a wrong one looks like a wrong client ID.
+    setSecrets({ ZOHO_REGION: await zoho().findRegion() });
     // A grant code works once, so it is not kept whatever happens.
     deleteSecret('ZOHO_GRANT_CODE');
     setSecrets({ ZOHO_REFRESH_TOKEN: await zoho().exchange(code) });

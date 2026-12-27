@@ -1,10 +1,11 @@
 'use client';
 
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
+import { readZohoFile } from '@/lib/zoho';
 import { FaCheckCircle, FaExternalLinkAlt, FaSpinner } from 'react-icons/fa';
 
 interface Field { key: string; label: string; hint: string; secret: boolean; choices: { value: string; label: string }[] | null; filled: boolean; value: string }
-interface Group { id: string; section: string; title: string; about: string; test: string; steps: string[]; fields: Field[] }
+interface Group { id: string; section: string; title: string; about: string; test: string; connected: boolean | null; steps: string[]; fields: Field[] }
 type Note = { ok: boolean; text: string };
 
 /** Text with links written [text](address). They come from settings-fields.ts, never from a visitor. */
@@ -52,22 +53,27 @@ export default function SettingsPage() {
   const changed = Object.keys(draft).filter((k) => stored[k] && (stored[k].secret ? draft[k] !== '' : draft[k] !== stored[k].value));
 
   const set = (key: string, value: string) => {
-    setDraft((d) => ({ ...d, [key]: value }));
+    // Zoho's whole file pasted into one of its fields fills all three.
+    const file = key.startsWith('ZOHO_') ? readZohoFile(value) : null;
+    setDraft((d) => ({ ...d, ...(file || { [key]: value }) }));
     setErrors((e) => (e[key] ? { ...e, [key]: '' } : e));
     setNote(null);
   };
 
-  const save = async () => {
-    if (busy || !changed.length) return;
+  const save = async (extra: Record<string, string> = {}): Promise<boolean> => {
+    if (busy || !(changed.length || Object.keys(extra).length)) return false;
+    let saved = false;
     setBusy(true);
     setNote(null);
     try {
       const values: Record<string, string> = {};
       for (const k of changed) values[k] = draft[k];
+      Object.assign(values, extra);
       const res = await fetch('/api/admin/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ values }) });
       const data = await res.json().catch(() => ({}));
       if (data.groups) setGroups(data.groups);
       if (res.ok && data.ok) {
+        saved = true;
         setDraft({});
         setErrors({});
         setNote({ ok: true, text: data.message || 'Saved.' });
@@ -80,6 +86,15 @@ export default function SettingsPage() {
       setNote({ ok: false, text: 'No answer from the server. Nothing was saved.' });
     }
     setBusy(false);
+    return saved;
+  };
+
+  // The code in the file lasts minutes, so it is saved and used at once.
+  const zohoFile = async (file: File | undefined) => {
+    if (!file) return;
+    const found = file.size < 10_000 ? readZohoFile(await file.text()) : null;
+    if (!found) setTests((t) => ({ ...t, zoho: { ok: false, text: 'This is not the file Zoho gives with a new code. It ends in .json and holds client_id, client_secret and code.' } }));
+    else if (await save(found)) { await test('zoho'); await load(); }
   };
 
   const clear = async (f: Field) => {
@@ -121,7 +136,7 @@ export default function SettingsPage() {
 
       {(groups || []).map((g, i) => {
         const need = g.fields.filter((f) => !['store', 'search'].includes(g.id) && !f.choices && !/optional/i.test(f.label));
-        const done = need.every((f) => f.filled);
+        const done = g.connected ?? need.every((f) => f.filled);
         const tried = tests[g.id];
         const dirty = g.fields.some((f) => changed.includes(f.key));
         return (
@@ -131,7 +146,7 @@ export default function SettingsPage() {
           <div>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <h3 className="heading-md">{g.title}</h3>
-              {g.id !== 'store' && <span className={`text-xs ${done ? 'text-emerald-300' : 'text-text-muted'}`}>{done ? 'Set up' : 'Not set up'}</span>}
+              {g.id !== 'store' && <span className={`text-xs ${done ? 'text-emerald-300' : 'text-text-muted'}`}>{g.connected === null ? (done ? 'Set up' : 'Not set up') : done ? 'Connected' : 'Not connected'}</span>}
             </div>
             <p className="mt-1 text-sm text-text-secondary">{g.about}</p>
           </div>
@@ -182,6 +197,12 @@ export default function SettingsPage() {
                 {tried === 'busy' && <FaSpinner className="animate-spin" aria-hidden />} {g.test}
               </button>
             )}
+            {g.id === 'zoho' && (
+              <label className="btn-secondary cursor-pointer focus-within:outline focus-within:outline-2 focus-within:outline-offset-2">
+                Connect with Zoho’s file
+                <input id="zoho-file" type="file" accept=".json,application/json,.txt" className="sr-only" disabled={busy || tried === 'busy'} onChange={(e) => { zohoFile(e.target.files?.[0]); e.target.value = ''; }} />
+              </label>
+            )}
             {g.id === 'telegram' && <button type="button" className="btn-secondary" onClick={() => test('telegram-chats', 'telegram')} disabled={tried === 'busy' || dirty || !stored.TELEGRAM_BOT_TOKEN?.filled}>Find my chat</button>}
             {dirty && <span className="text-xs text-text-muted">Save first, then test.</span>}
             <p role="status" className={`min-w-0 text-sm ${typeof tried === 'object' && tried.ok ? 'text-emerald-300' : 'text-red-300'}`}>{typeof tried === 'object' ? tried.text : ''}</p>
@@ -202,7 +223,7 @@ export default function SettingsPage() {
           <p className={`min-w-0 flex-1 text-sm ${note ? (note.ok ? 'text-emerald-300' : 'text-red-300') : 'text-text-secondary'}`} role="status" aria-live="polite">
             {note ? note.text : changed.length ? `${changed.length} unsaved ${changed.length === 1 ? 'change' : 'changes'}` : 'No unsaved changes'}
           </p>
-          <button type="button" className="btn-primary min-h-11" onClick={save} disabled={busy || !changed.length}>{busy ? 'Saving…' : 'Save'}</button>
+          <button type="button" className="btn-primary min-h-11" onClick={() => save()} disabled={busy || !changed.length}>{busy ? 'Saving…' : 'Save'}</button>
         </div>
       </div>
     </div>

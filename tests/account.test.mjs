@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { safeNext } from '../src/lib/checkout-url.ts';
-import { createZoho } from '../src/lib/zoho.ts';
+import { createZoho, readZohoFile } from '../src/lib/zoho.ts';
 import { createStripe } from '../src/lib/firsty/stripe.ts';
 import { createRevolut } from '../src/lib/firsty/revolut.ts';
 
@@ -55,6 +55,18 @@ test('Zoho: each record has its own answer', async () => {
   const r = await zoho(s).upsert('Contacts', [{}, {}], 'Email');
   assert.equal(r[0].id, '7');
   assert.match(r[1].error, /Last_Name/);
+});
+
+test('Zoho: the region is the one that knows the client ID, and the real secret is not sent to look', async () => {
+  const s = { calls: [], fetch: async (url, init) => { s.calls.push(String(init.body)); return json({ error: url.includes('accounts.zoho.com/') ? 'invalid_code' : 'invalid_client' }); } };
+  assert.equal(await zoho(s).findRegion(), 'com');
+  assert.ok(s.calls.every((b) => !b.includes('client_secret=secret')));
+  await assert.rejects(zoho(standIn(() => json({ error: 'invalid_client' }))).findRegion(), /any region/);
+});
+
+test('Zoho: its file is read, anything else is not', () => {
+  assert.deepEqual(readZohoFile('{"client_id":" a ","client_secret":"b","code":"c","scope":["x"]}'), { ZOHO_CLIENT_ID: 'a', ZOHO_CLIENT_SECRET: 'b', ZOHO_GRANT_CODE: 'c' });
+  for (const bad of ['', '1000.abc', 'null', '[]', '{"client_id":"a","client_secret":"b"}', '{"client_id":1,"client_secret":"b","code":"c"}']) assert.equal(readZohoFile(bad), null);
 });
 
 const plan = { id: 'esim_1', name: 'Travel eSIM', description: '1 GB', active: true, amount: 990, currency: 'eur', url: 'https://example.com', metadata: {} };

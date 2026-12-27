@@ -51,7 +51,7 @@ Every plan on the price list is kept as a product in Stripe, with its price as t
 
 ## Zoho CRM
 
-Off until it is switched on in Settings. Then every registered customer becomes a contact and every payment of theirs a deal, within a minute; refunds move the deal to the lost stage, and deleting an account deletes the contact. Nothing is read back from Zoho, and what companies buy for their workers is not sent. To connect, make a Self Client in Zoho's API console; the steps are next to the fields in Settings.
+Off until it is switched on in Settings. Then every registered customer becomes a contact and every payment of theirs a deal, within a minute; refunds move the deal to the lost stage, and deleting an account deletes the contact made for it (one you already had stays). Nothing is read back from Zoho, and what companies buy for their workers is not sent. To connect, make a Self Client in Zoho's API console; the steps are next to the fields in Settings.
 
 ## Personal data
 

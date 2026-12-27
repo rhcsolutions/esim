@@ -28,7 +28,19 @@ export interface ZohoDeps {
   fetch?: typeof fetch;
   now?: () => number;
 }
-export interface Written { id: string; error: string }
+/** `made`: the record is new; false when it was there already. */
+export interface Written { id: string; error: string; made: boolean }
+
+/** The file Zoho's API console offers with a new code, or its text. Null when it is something else. */
+export function readZohoFile(text: string): { ZOHO_CLIENT_ID: string; ZOHO_CLIENT_SECRET: string; ZOHO_GRANT_CODE: string } | null {
+  try {
+    const d = JSON.parse(text);
+    const [id, secret, code] = [d.client_id, d.client_secret, d.code].map((v) => (typeof v === 'string' ? v.trim() : ''));
+    return id && secret && code ? { ZOHO_CLIENT_ID: id, ZOHO_CLIENT_SECRET: secret, ZOHO_GRANT_CODE: code } : null;
+  } catch {
+    return null;
+  }
+}
 
 /** At most this many records in one call. */
 export const ZOHO_BATCH = 100;
@@ -84,10 +96,27 @@ export function createZoho(deps: ZohoDeps) {
       const r = d?.data?.[i];
       const ok = String(r?.status) === 'success' && r?.details?.id;
       const field = r?.details?.api_name ? ` (${r.details.api_name})` : '';
-      return ok ? { id: String(r.details.id), error: '' } : { id: '', error: `${String(r?.code || 'no answer').slice(0, 60)}: ${String(r?.message || 'Zoho did not say why').slice(0, 160)}${field}` };
+      return ok ? { id: String(r.details.id), error: '', made: r.action === 'insert' } : { id: '', made: false, error: `${String(r?.code || 'no answer').slice(0, 60)}: ${String(r?.message || 'Zoho did not say why').slice(0, 160)}${field}` };
     });
 
+  /** Does this region know the client ID? Asked with a made-up secret and code, so nothing is given away or used up. */
+  async function knows(key: string): Promise<string> {
+    const body = new URLSearchParams({ client_id: deps.clientId(), client_secret: 'none', grant_type: 'authorization_code', code: '1000.none' });
+    const { data } = await send(`${ZOHO_REGIONS[key].accounts}/oauth/v2/token`, { method: 'POST', body });
+    if (!data?.error || data.error === 'invalid_client') throw new ZohoError(0, 'Not known here.');
+    return key;
+  }
+
   return {
+    /** The region the client ID was made in: the chosen one when it is right, else the one that knows it. */
+    async findRegion(): Promise<string> {
+      const chosen = ZOHO_REGIONS[deps.region()] ? deps.region() : 'eu';
+      try {
+        return await knows(chosen).catch(() => Promise.any(Object.keys(ZOHO_REGIONS).filter((k) => k !== chosen).map(knows)));
+      } catch {
+        throw new ZohoError(0, 'Zoho does not know this client ID in any region. Copy the client ID again from the Self Client in Zoho’s API console.');
+      }
+    },
     /** The grant code from Zoho's API console, for a refresh token that does not run out. */
     async exchange(code: string): Promise<string> {
       const d = await tokenCall({ grant_type: 'authorization_code', code });

@@ -26,6 +26,8 @@ function view() {
       test: g.test || '',
       steps: g.steps,
       about: g.about,
+      // Zoho's code is used up when it connects, so an empty field says nothing.
+      connected: g.id === 'zoho' ? getSecret('ZOHO_REFRESH_TOKEN') !== '' : null,
       fields: g.fields.map((f) => {
         const value = getSecret(f.key);
         return { key: f.key, label: f.label, hint: f.hint || '', secret: !!f.secret, choices: f.choices || null, filled: value !== '', value: f.secret ? '' : value };
