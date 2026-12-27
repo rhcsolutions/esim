@@ -73,7 +73,7 @@ export default async function StorePage({ searchParams }: { searchParams: Promis
   const business = businessOffer();
   const slides: Slide[] = heroNow().map((h) => {
     const p = places.find((x) => x.code === h.place);
-    return { src: pictureUrl(h.id), href: p?.href || '', name: p?.name || '', from: p?.from || '' };
+    return { src: pictureUrl(h.id), href: p?.href || '', name: p?.name || '', from: p?.from || '', square: !h.place };
   });
   const heading = (
     <>

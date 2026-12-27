@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { MdChevronLeft, MdChevronRight, MdPause, MdPlayArrow } from 'react-icons/md';
 import { useLocale } from '@/components/LocaleProvider';
 
-export interface Slide { src: string; href: string; name: string; from: string }
+export interface Slide { src: string; href: string; name: string; from: string; /** A square drawing: shown whole at the side, over a blurred copy of itself. */ square: boolean }
 
 const EACH_MS = 6000;
 
@@ -39,8 +39,15 @@ export default function HeroCarousel({ slides, children }: { slides: Slide[]; ch
     <section className="rh-hero" onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)} onFocus={() => setHeld(true)} onBlur={() => setHeld(false)}>
       <div className="rh-hero-pics" aria-hidden="true">
         {slides.slice(0, seen).map((s, i) => (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img key={s.src} src={s.src} srcSet={`${s.src}?s=1 960w, ${s.src} 1920w`} sizes="100vw" alt="" width={1920} height={1072} className={i === at ? 'is-on' : ''} fetchPriority={i ? 'low' : 'high'} />
+          <div key={s.src} className={`${s.square ? 'is-square' : ''} ${i === at ? 'is-on' : ''}`}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {s.square && <img className="rh-hero-blur" src={`${s.src}?s=1`} alt="" />}
+            <picture>
+              <source media="(max-width: 700px)" srcSet={`${s.src}?s=1`} />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={s.src} alt="" fetchPriority={i ? 'low' : 'high'} />
+            </picture>
+          </div>
         ))}
       </div>
       <div className="rh-wrap">

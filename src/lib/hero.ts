@@ -64,10 +64,10 @@ async function make(key: string, slot: number, by: string): Promise<void> {
   console.log(`[hero] ${key} ${slot + 1} of ${PER_SET} made by ${by}`);
 }
 
-/** Puts a file in its place of the set, instead of the one before. */
-function put(key: string, slot: number, id: string, model: string): void {
+/** Puts a file in its place of the set, instead of the one before. A square picture is of no place (''): the store shows it whole and without a link. */
+function put(key: string, slot: number, id: string, model: string, place = scenesOf(key)![slot].place): void {
   const old = picturesOf(key).find((p) => p.slot === slot);
-  db().prepare('INSERT OR REPLACE INTO hero_pictures (id, set_key, slot, place, shown, model, created_at) VALUES (?, ?, ?, ?, 1, ?, ?)').run(id, key, slot, scenesOf(key)![slot].place, model, new Date().toISOString());
+  db().prepare('INSERT OR REPLACE INTO hero_pictures (id, set_key, slot, place, shown, model, created_at) VALUES (?, ?, ?, ?, 1, ?, ?)').run(id, key, slot, place, model, new Date().toISOString());
   if (old) removeFile(old.id);
 }
 
@@ -76,9 +76,9 @@ const isSet = (key: string) => key === BASE || nextDays().some((e) => e.key === 
 /** A picture the owner made elsewhere. The tenth makes the set whole. The caller holds the lock. Returns what is wrong, or ''. */
 export async function heroUpload(key: string, slot: number, raw: Buffer): Promise<string> {
   if (!isSet(key) || !scenesOf(key)?.[slot]) return 'That place is not there any more. Reload the page.';
-  const { id, error } = await uploadedPicture(raw);
+  const { id, square, error } = await uploadedPicture(raw);
   if (error) return error;
-  put(key, slot, id, 'uploaded');
+  put(key, slot, id, 'uploaded', square ? '' : undefined);
   if (picturesOf(key).length >= PER_SET) heroShowSet(key);
   return '';
 }
@@ -151,7 +151,7 @@ export function heroView(now = Date.now()) {
     const s = stateOf(key);
     return { key, name: nameOf(key), live: key === live, done: s.done, error: s.done || !heroOn() ? '' : s.error, slots: scenesOf(key)!.map((scene, slot) => {
       const p = picturesOf(key).find((x) => x.slot === slot);
-      return { slot, what: scene.what, prompt: `Wide 16:9 picture. ${heroPrompt(scene)}`, picture: p ? { id: p.id, shown: p.shown, url: pictureUrl(p.id) } : null };
+      return { slot, what: scene.what, prompt: `Wide 16:9 picture. ${heroPrompt(scene)}`, picture: p ? { id: p.id, shown: p.shown, url: pictureUrl(p.id), own: !p.place } : null };
     }) };
   };
   return {

@@ -89,16 +89,17 @@ async function keepPicture(raw: Buffer, use: 'place' | 'hero'): Promise<string> 
 
 export const UPLOAD_MB = 25;
 
-/** Keeps a picture the owner uploaded for the front page. `error` says what is wrong with it. */
-export async function uploadedPicture(raw: Buffer): Promise<{ id: string; error: string }> {
-  const no = (error: string) => ({ id: '', error });
+/** Keeps a picture the owner uploaded for the front page. `square`: a drawing of their own, not a view of a place. `error` says what is wrong with it. */
+export async function uploadedPicture(raw: Buffer): Promise<{ id: string; square: boolean; error: string }> {
+  const no = (error: string) => ({ id: '', square: false, error });
   const m = await sharp(raw, { limitInputPixels: 50_000_000 }).metadata().catch(() => null);
   if (!m || !['jpeg', 'png', 'webp'].includes(String(m.format))) return no('That file is not a picture the store can use. Upload a PNG, JPG or WebP.');
   const [w, h] = (m.orientation || 1) > 4 ? [m.height || 0, m.width || 0] : [m.width || 0, m.height || 0];
   if (w < 1000) return no(`That picture is only ${w} pixels wide. Download it from Gemini in full size: it needs at least 1000.`);
-  if (w < h * 1.3) return no('That picture is not wide enough for the front page. Ask Gemini for a wide 16:9 picture.');
+  const square = Math.abs(w / h - 1) < 0.05;
+  if (!square && w < h * 1.3) return no('That shape does not fit the front page. Use a wide 16:9 picture, or a square one.');
   const id = await keepPicture(raw, 'hero');
-  return id ? { id, error: '' } : no('That file could not be read. Download it from Gemini once more.');
+  return id ? { id, square, error: '' } : no('That file could not be read. Download it from Gemini once more.');
 }
 
 export function removeFile(id: string): void {

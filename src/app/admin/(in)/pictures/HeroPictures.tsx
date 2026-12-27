@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { FaSpinner } from 'react-icons/fa';
 
-interface Slot { slot: number; what: string; prompt: string; picture: { id: string; shown: boolean; url: string } | null }
+interface Slot { slot: number; what: string; prompt: string; picture: { id: string; shown: boolean; url: string; own: boolean } | null }
 export interface HeroSet { key: string; name: string; live: boolean; done: boolean; error: string; slots: Slot[] }
 export interface HeroView { on: boolean; base: HeroSet; events: (HeroSet & { id: string; on: boolean; day: string; from: string; until: string; due: boolean })[] }
 type Send = (body: { id?: string; action?: string; on?: boolean }, said: string, upload?: { to: string; file: File }) => void;
@@ -22,10 +22,10 @@ function SlotCard({ s, set, on, locked, busy, send }: { s: Slot; set: HeroSet; o
     <li className="overflow-hidden rounded border border-dark-border">
       {p
         // eslint-disable-next-line @next/next/no-img-element
-        ? <img src={`${p.url}?s=1`} alt={s.what} width={960} height={536} loading="lazy" className={`block aspect-video h-auto w-full object-cover ${p.shown ? '' : 'opacity-40'}`} />
+        ? <img src={`${p.url}?s=1`} alt={p.own ? 'Your own picture' : s.what} width={960} height={536} loading="lazy" className={`block aspect-video h-auto w-full bg-dark-bg ${p.own ? 'object-contain' : 'object-cover'} ${p.shown ? '' : 'opacity-40'}`} />
         : <div className="flex aspect-video items-center justify-center bg-dark-bg text-sm text-text-muted">No picture yet</div>}
       <div className="space-y-2 p-3">
-        <p className="text-sm text-text-secondary">{s.slot + 1}. {s.what}</p>
+        <p className="text-sm text-text-secondary">{s.slot + 1}. {p?.own ? 'Your own picture, without a destination' : s.what}</p>
         <div className="flex flex-wrap gap-2">
           <button type="button" className="btn-secondary" onClick={copy}>{copied === 'yes' ? 'Copied' : 'Copy description'}</button>
           <label htmlFor={field} className={`${p ? 'btn-secondary' : 'btn-primary'} cursor-pointer focus-within:outline focus-within:outline-2 ${locked ? 'pointer-events-none opacity-50' : ''}`}>
@@ -71,7 +71,7 @@ export default function HeroPictures({ hero, locked, busy, note, send }: { hero:
       <div className="space-y-2">
         <h2 className="heading-md">Front page</h2>
         <p className="text-sm text-text-secondary">Ten pictures that always fit, and ten of their own for each event below, shown from a month before it. {hero.on ? 'Google makes what is missing by itself, one a minute, and charges for each; you get a message when a set is up.' : 'You make them: nothing is asked of Google by itself. You get a message a month before each event.'}</p>
-        <p className="text-sm text-text-secondary">To add one yourself: press “Copy description”, paste it into the <a className="underline text-text-primary" href="https://gemini.google.com/app" target="_blank" rel="noreferrer">Gemini app</a>, download the picture in full size, and upload it here in the same place.</p>
+        <p className="text-sm text-text-secondary">To add one yourself: press “Copy description”, paste it into the <a className="underline text-text-primary" href="https://gemini.google.com/app" target="_blank" rel="noreferrer">Gemini app</a>, download the picture in full size, and upload it here in the same place. A square picture counts as a drawing of your own: it is shown whole, at the side, without a link to a destination.</p>
       </div>
       {note && <p role="status" className={`fixed bottom-4 right-4 z-20 max-w-sm rounded border border-dark-border bg-dark-card p-3 text-sm shadow-lg ${note.ok ? 'text-emerald-300' : 'text-red-300'}`}>{note.text}</p>}
       <SetBlock s={hero.base} when="Shown whenever there is no event." open {...rest} />
