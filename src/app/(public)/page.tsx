@@ -1,9 +1,9 @@
-import fs from 'fs';
-import path from 'path';
 import type { Metadata } from 'next';
 import EsimRegister from '@/components/EsimRegister';
 import StoreBrowse, { type Place } from '@/components/StoreBrowse';
 import { BusinessForm, BuyForm, type Plan } from '@/components/StoreForm';
+import { currentCustomer } from '@/lib/customers';
+import { dataSize, hasFlag, placeNamer } from '@/lib/destinations';
 import { COUNTRY_CODES, GLOBAL_DESTINATION, POPULAR, REGIONS } from '@/lib/firsty/countries';
 import { money } from '@/lib/firsty/money';
 import { offersIn, payWays, type PublicOffer } from '@/lib/firsty/payments';
@@ -27,13 +27,7 @@ export const metadata: Metadata = {
 };
 
 const one = (v: string | string[] | undefined) => String((Array.isArray(v) ? v[0] : v) || '');
-const flags = new Set((() => { try { return fs.readdirSync(path.join(process.cwd(), 'public', 'flags')); } catch { return []; } })().map((f) => f.replace('.svg', '')));
-
-/** The regions' UN codes: the platform knows their names in every language. */
-const UN_REGION: Record<string, string> = { europe: '150', asia: '142', 'middle-east': '145', africa: '002', 'north-america': '003', 'latin-america': '419', caribbean: '029', oceania: '009' };
-
-/** How much data, as people say it. Firsty counts 1000 MB to a GB. */
-const size = (o: PublicOffer) => (o.megabytes >= 1000 ? `${o.megabytes / 1000} GB` : o.megabytes ? `${o.megabytes} MB` : o.name);
+const size = (o: PublicOffer) => dataSize(o.megabytes) || o.name;
 
 export default async function StorePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
@@ -42,6 +36,7 @@ export default async function StorePage({ searchParams }: { searchParams: Promis
   const t = await getTranslator(locale);
   const currency = await getCurrency();
   const siteKey = getSecret('TURNSTILE_SITE_KEY');
+  const me = await currentCustomer();
   let offers: PublicOffer[] = [];
   let ways: string[] = [];
   try {
@@ -52,9 +47,8 @@ export default async function StorePage({ searchParams }: { searchParams: Promis
   }
 
   // Everything is named here: the server and the browser name some countries differently.
-  const names = new Intl.DisplayNames([locale, 'en'], { type: 'region' });
   const english = new Intl.DisplayNames(['en'], { type: 'region' });
-  const nameOf = (c: string) => (c === GLOBAL_DESTINATION ? t('Worldwide') : names.of(UN_REGION[c] || c) || c);
+  const nameOf = placeNamer(locale, t);
   const price = (amount: number) => money(amount, currency, locale);
   const valid = (days: number) => (days ? t('Valid for {days} days').replace('{days}', String(days)) : '');
 
@@ -67,7 +61,7 @@ export default async function StorePage({ searchParams }: { searchParams: Promis
     also: COUNTRY_CODES.includes(c) ? english.of(c) || '' : REGIONS[c] || '',
     from: t('from {price}').replace('{price}', price(amount)),
     popular: POPULAR.includes(c),
-    flag: flags.has(c),
+    flag: hasFlag(c),
   })).sort((a, b) => a.name.localeCompare(b.name, locale));
 
   const to = one(sp.to);
@@ -85,9 +79,9 @@ export default async function StorePage({ searchParams }: { searchParams: Promis
             {place.flag && <img src={`/flags/${place.code}.svg`} alt="" width={60} height={40} />}
             {place.name}
           </h1>
-          <BuyForm key={place.code} plans={plans} ways={ways} currency={currency} destination={place.kind === 'country' ? place.code : GLOBAL_DESTINATION} siteKey={siteKey} />
+          <BuyForm key={place.code} plans={plans} ways={ways} currency={currency} destination={place.kind === 'country' ? place.code : GLOBAL_DESTINATION} siteKey={siteKey} me={me ? { name: me.name, email: me.email } : undefined} />
           {covered.length > 1 && (
-            <details className="rh-covered"><summary>{t('Countries covered')} ({covered.length})</summary><p>{covered.map((c) => names.of(c) || c).sort((a, b) => a.localeCompare(b, locale)).join(', ')}</p></details>
+            <details className="rh-covered"><summary>{t('Countries covered')} ({covered.length})</summary><p>{covered.map(nameOf).sort((a, b) => a.localeCompare(b, locale)).join(', ')}</p></details>
           )}
           <p className="rh-esim-fine">{t('Your phone must support eSIM and must not be locked to a network.')}</p>
         </div>

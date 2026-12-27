@@ -320,6 +320,39 @@ export function listOrders(limit = 100): FirstyOrder[] {
   return (store().prepare('SELECT * FROM orders ORDER BY created_at DESC LIMIT ?').all(n) as any[]).map(fromRow);
 }
 
+/** What the customer pages show of one eSIM or payment, next to what it was sold as. */
+export interface Sold {
+  destination: string;
+  megabytes: number;
+  days: number;
+  /** A company paid for it. */
+  byCompany: boolean;
+}
+const soldFrom = (r: any): Sold => ({ destination: r.sold_to || '', megabytes: Number(r.megabytes || 0), days: Number(r.days || 0), byCompany: !!r.batch_id });
+
+/** Every eSIM ordered for this address (gifts, requests and company orders too), newest first. Only for its proven owner. */
+export function esimsOfEmail(email: string, limit = 100): (FirstyOrder & Sold)[] {
+  const rows = store()
+    .prepare(
+      `SELECT o.*, p.destination AS sold_to, p.batch_id, f.megabytes, f.days FROM orders o
+       LEFT JOIN purchases p ON p.order_id = o.id LEFT JOIN offers f ON f.id = p.offer_id
+       WHERE lower(o.customer_email) = ? AND o.status <> 'failed' GROUP BY o.id ORDER BY o.created_at DESC LIMIT ?`,
+    )
+    .all(email, limit) as any[];
+  return rows.map((r) => ({ ...fromRow(r), ...soldFrom(r) }));
+}
+
+/** Every payment made for this address, newest first. Checkouts left without paying are not listed. */
+export function paymentsOfEmail(email: string, limit = 100): (Purchase & Sold)[] {
+  const rows = store()
+    .prepare(
+      `SELECT p.*, p.destination AS sold_to, f.megabytes, f.days FROM purchases p LEFT JOIN offers f ON f.id = p.offer_id
+       WHERE lower(p.email) = ? AND p.status IN ('paid', 'fulfilled', 'refunded') ORDER BY p.created_at DESC LIMIT ?`,
+    )
+    .all(email, limit) as any[];
+  return rows.map((r) => ({ ...purchaseFromRow(r), ...soldFrom(r) }));
+}
+
 /** A new key for the eSIM or package order: after an error, the old key would only replay that error. */
 export function newKey(): string {
   return crypto.randomUUID();

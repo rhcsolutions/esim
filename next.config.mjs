@@ -38,7 +38,7 @@ const nextConfig = {
         ],
       },
       // Private links and the admin: never cached, never leak their address.
-      { source: '/(i|paid|admin)/:path*', headers: [{ key: 'Cache-Control', value: 'private, no-store' }, { key: 'Referrer-Policy', value: 'no-referrer' }] },
+      { source: '/(i|paid|admin|account)/:path*', headers: [{ key: 'Cache-Control', value: 'private, no-store' }, { key: 'Referrer-Policy', value: 'no-referrer' }] },
     ];
   },
 };

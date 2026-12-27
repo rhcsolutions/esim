@@ -451,6 +451,8 @@ export interface PackageInfo {
   status: string;
   total: string;
   remaining: string;
+  /** The part that is left, 0 to 1; null when Firsty does not say. */
+  left: number | null;
   expiresAt: string;
 }
 
@@ -464,8 +466,22 @@ export async function packagesOf(order: FirstyOrder): Promise<PackageInfo[]> {
     status: String(p?.status || ''),
     total: amount({ unit: p?.usage?.unit, count: p?.usage?.total }),
     remaining: amount({ unit: p?.usage?.unit, count: p?.usage?.remaining }),
+    left: p?.usage?.total > 0 && typeof p?.usage?.remaining === 'number' ? Math.min(1, Math.max(0, p.usage.remaining / p.usage.total)) : null,
     expiresAt: String(p?.expiresAt || ''),
   }));
+}
+
+// For the customer pages, which anyone can reload as often as they like: Firsty is asked once a minute per eSIM.
+const usage = new Map<string, { at: number; packages: Promise<PackageInfo[]> }>();
+export function usageOf(order: FirstyOrder): Promise<PackageInfo[]> {
+  const now = Date.now();
+  const known = usage.get(order.id);
+  if (known && now - known.at < 60_000) return known.packages;
+  if (usage.size > 500) for (const [k, v] of usage) if (now - v.at >= 60_000) usage.delete(k);
+  const packages = packagesOf(order);
+  usage.set(order.id, { at: now, packages });
+  packages.catch(() => usage.delete(order.id));
+  return packages;
 }
 
 export interface Handover {

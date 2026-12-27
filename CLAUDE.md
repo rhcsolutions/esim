@@ -24,6 +24,7 @@ A standalone Next.js app (App Router, React 19, TypeScript 7, Tailwind 4) that s
 | Database (node:sqlite), daily copy | `src/lib/db.ts` |
 | Settings | `src/lib/settings.ts`, `src/lib/settings-fields.ts` |
 | Accounts, roles, companies, invitations, sessions, throttling | `src/lib/auth.ts`, `src/lib/totp.ts` |
+| Customer accounts (emailed code, own cookie and tables) | `src/lib/customers.ts`, `src/app/(public)/account/*`, `src/app/api/account/*` |
 | The move from rhcsolutions.com | `src/lib/main-site.ts`, `src/app/api/setup/*`, `src/app/admin/enter` |
 | Firsty, orders, gift codes, payments, alerts, report | `src/lib/firsty/*` |
 | Currencies, exchange rates, business offer | `src/lib/fx.ts`, `src/lib/store-settings.ts` |
@@ -42,6 +43,7 @@ A standalone Next.js app (App Router, React 19, TypeScript 7, Tailwind 4) that s
 - **Every route is bundled with its own copy of each module.** Anything that must be one per process (the database handle, the Firsty client) is kept on `globalThis`. For the same reason, never test an error with `instanceof` when it may come from a shared object: use `isFirstyError()`. An unanswered Firsty order must stay "no answer yet" (`unknownOutcome`), never "refused", or "Try again" could order twice.
 - **Admin endpoints check the session themselves** with `adminOf(request)` / `adminEmail(request)`; there is no middleware. `adminOf` also refuses a changing request that comes from another site.
 - **Sign-in gives the same answer for every wrong detail**, and throttles: 5 wrong tries per account, 20 per address, 15 minutes. Passwords are scrypt hashes; a two-step code works once.
+- **Customers and admins never mix.** A customer (`customerOf(request)`, `currentCustomer()`) has no role and no admin rights. Their account shows everything ordered for its email address, so an address must be proven with an emailed code and can never be edited. A signed-in session is not enough reason to show another address's orders.
 - **The move is one-way.** Until the owner presses "Finish the move" on `/admin/account`, the app accepts an import and one-time entry links signed by rhcsolutions.com (its public key is read from that site; nothing is typed). Afterwards `openEnvelope()` refuses everything, for good. Webhook signing secrets are never moved: alerts and card payment are registered again from this app.
 - **Three roles** (`src/lib/auth.ts`): `super` (everything), `operator` (orders, requests, gift codes), `manager` (one company's page only). Endpoints use `superOf`, `adminOf`/`adminEmail` or `managerOf`; `accountOf` lets anyone signed in through and is only for a person's own account. A manager's company comes from the session, never from the request.
 - **The customer pays what the page showed.** The browser sends the price it displayed, the server works it out again, and a difference is answered 409. Prices are listed in one currency and converted with the ECB's rates; rates older than 10 days are not used.

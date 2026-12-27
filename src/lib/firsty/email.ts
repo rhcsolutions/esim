@@ -41,6 +41,7 @@ function installHtml(h: Handover, pageUrl: string): string {
 
     h2('After installing'),
     p('1. Keep the eSIM switched off until you arrive, unless your plan already covers where you are.<br>2. On arrival, switch the eSIM on and allow <strong>data roaming</strong> for it.<br>3. Choose it as the line for mobile data.'),
+    p(`All your eSIMs and the data left on them: ${link('open my account', `${siteUrl()}/account`)}. Sign in with this email address; there is no password.`),
     p(`Keep this email: it installs the eSIM, so do not forward it. Questions? Reply to this email or ${link('contact us', 'https://rhcsolutions.com/contact')}.`),
   ].join('');
 

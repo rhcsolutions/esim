@@ -11,6 +11,7 @@ It took over the eSIM pages that used to live on rhcsolutions.com.
 | `/` | Public page: use a gift code, ask for an eSIM, or buy one by card |
 | `/i/<token>` | A customer's private install page (QR code, install links) |
 | `/paid/<token>` | Where a buyer waits after paying |
+| `/account` | Customer account: my eSIMs with the data left, orders, name, devices. Signing in is an emailed code, no password |
 | `/admin` | eSIMs: orders, gift codes, requests, alerts, payments (Stripe, Revolut, refunds), rate card and price list |
 | `/admin/settings` | Selling (Firsty, store, Stripe, Revolut), messages (email, Telegram), protection and development (Turnstile, GitHub), each with a test button. Super admins only |
 | `/admin/account` | Your profile, password, two-step sign-in, language and currency, devices. For super admins also people and companies |
@@ -36,7 +37,7 @@ A second pm2 process, `esim-sync` (`scripts/auto-sync.sh`), commits edits made o
 
 ## Data and settings
 
-Everything is in `data/esim.db` (owner-only, never committed): settings and secrets, admin accounts, orders, gift codes, requests, prices, purchases. A copy is made once a day in `data/backups/` and the last 14 are kept. **Back up the `data` folder**; nothing else on the server needs to be kept.
+Everything is in `data/esim.db` (owner-only, never committed): settings and secrets, admin accounts, customer accounts, orders, gift codes, requests, prices, purchases. A copy is made once a day in `data/backups/` and the last 14 are kept. **Back up the `data` folder**; nothing else on the server needs to be kept.
 
 There are no `.env` files. Settings are edited on `/admin/settings`; secrets are never shown again after saving.
 

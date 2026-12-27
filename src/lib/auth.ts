@@ -321,7 +321,7 @@ function tokenFromCookieHeader(header: string | null): string {
 }
 
 /** A request that changes something must come from this app's own pages, not from another site. */
-function sameOrigin(request: Request): boolean {
+export function sameOrigin(request: Request): boolean {
   if (request.method === 'GET' || request.method === 'HEAD') return true;
   const origin = request.headers.get('origin');
   if (!origin) return true; // not a browser page: no other site is involved

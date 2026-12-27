@@ -16,12 +16,12 @@ export const esc = (s: unknown) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ 
 const td = (inner: string, style = '', attrs = '') => `<tr><td ${attrs} style="padding:0 32px;font-family:${E.font};${style}">${inner}</td></tr>`;
 
 /** Whole email: page background, white 600px card, brand header, footer note. */
-export function shell(body: string, { preheader = '', footer = '' }: { preheader?: string; footer?: string } = {}): string {
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>RHC Solutions</title></head>
+export function shell(body: string, { preheader = '', footer = '', lang = 'en', rtl = false }: { preheader?: string; footer?: string; lang?: string; rtl?: boolean } = {}): string {
+  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>RHC Solutions</title></head>
 <body style="margin:0;padding:0;background:${E.page};" bgcolor="${E.page}">
 <span style="display:none!important;visibility:hidden;opacity:0;color:transparent;height:0;width:0;overflow:hidden;mso-hide:all;">${esc(preheader)}</span>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${E.page}" style="background:${E.page};"><tr><td align="center" style="padding:24px 12px;">
-<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="${E.card}" style="width:100%;max-width:600px;background:${E.card};border:1px solid ${E.line};border-radius:12px;">
+<table role="presentation"${rtl ? ' dir="rtl"' : ''} width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="${E.card}" style="width:100%;max-width:600px;background:${E.card};border:1px solid ${E.line};border-radius:12px;">
 <tr><td style="padding:22px 32px 18px;border-bottom:1px solid ${E.line};"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
 <td valign="middle" style="font-family:${E.font};"><a href="${SITE}" style="text-decoration:none;"><img src="${SITE}/logo.png" width="30" height="30" alt="RHC Solutions" style="display:inline-block;vertical-align:middle;border:0;width:30px;height:30px;"><span style="display:inline-block;vertical-align:middle;padding-left:10px;font-size:17px;font-weight:700;color:${E.ink};">RHC Solutions</span></a></td>
 <td align="right" valign="middle" style="font-family:${E.font};font-size:13px;white-space:nowrap;"><a href="${SITE}/services" style="color:${E.text};text-decoration:none;">Services</a><span style="color:${E.line};">&nbsp;&nbsp;|&nbsp;&nbsp;</span><a href="${SITE}/contact" style="color:${E.text};text-decoration:none;">Contact</a></td>

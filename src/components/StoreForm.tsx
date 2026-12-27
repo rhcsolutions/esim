@@ -86,12 +86,12 @@ function Trap({ value, set }: { value: string; set: (v: string) => void }) {
   );
 }
 
-export function BuyForm({ plans, ways, currency, destination, siteKey }: { plans: Plan[]; ways: string[]; currency: string; destination: string; siteKey: string }) {
+export function BuyForm({ plans, ways, currency, destination, siteKey, me }: { plans: Plan[]; ways: string[]; currency: string; destination: string; siteKey: string; me?: { name: string; email: string } }) {
   const { t, token, busy, outcome, send, check, hint, answer } = useSend(siteKey);
   const [picked, setPicked] = useState(plans[Math.min(2, plans.length - 1)]?.id || '');
   const [way, setWay] = useState(ways[0] || '');
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
+  const [name, setName] = useState(me?.name || '');
+  const [email, setEmail] = useState(me?.email || '');
   const [website, setWebsite] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const plan = plans.find((p) => p.id === picked) || plans[0];

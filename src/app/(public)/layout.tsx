@@ -1,5 +1,7 @@
+import { FaUserCircle } from 'react-icons/fa';
 import LocaleProvider from '@/components/LocaleProvider';
 import StorePrefs from '@/components/StorePrefs';
+import { currentCustomer } from '@/lib/customers';
 import { getLocale, messagesFor } from '@/lib/i18n';
 import { getCurrency, storeCurrencies } from '@/lib/store-settings';
 
@@ -11,6 +13,7 @@ const MAIN = 'https://rhcsolutions.com';
 export default async function PublicLayout({ children }: { children: React.ReactNode }) {
   const locale = await getLocale();
   const messages = messagesFor(locale);
+  const me = await currentCustomer();
   const t = (s: string) => messages[s] ?? s;
   return (
     <LocaleProvider locale={locale} messages={messages}>
@@ -28,6 +31,10 @@ export default async function PublicLayout({ children }: { children: React.React
               <a className="rh-top-link" href="/#business">{t('For business')}</a>
               <a className="rh-top-link" href="/#gift">{t('Gift code')}</a>
             </nav>
+            <a className="rh-top-link rh-top-me" href={me ? '/account' : '/account/login'}>
+              <FaUserCircle aria-hidden="true" />
+              <span>{me ? t('My eSIMs') : t('Sign in')}</span>
+            </a>
             <StorePrefs locale={locale} currency={await getCurrency()} currencies={storeCurrencies()} labels={{ language: t('Language'), currency: t('Currency') }} />
           </div>
         </header>
