@@ -99,7 +99,7 @@ test('Revolut: the order names the plan, and its lines add up', async () => {
   assert.equal(line.external_id, ID);
 });
 
-test('every language has every text, with its {placeholders}, or says it the English way', () => {
+test('every language has every text, with its {placeholders}', () => {
   const read = (f) => JSON.parse(fs.readFileSync(new URL(`../i18n/${f}`, import.meta.url)));
   const keys = read('strings.json');
   const holes = (s) => (s.match(/\{\w+\}/g) || []).sort().join();
@@ -109,7 +109,6 @@ test('every language has every text, with its {placeholders}, or says it the Eng
       assert.ok(keys.includes(k), `${f}: ${k} is not in strings.json`);
       assert.equal(holes(d[k]), holes(k), `${f}: ${k}`);
     }
-    // One word may be the same in both languages; a sentence is not.
-    for (const k of keys) assert.ok(d[k] || !k.includes(' '), `${f} lacks: ${k}`);
+    for (const k of keys) assert.ok(d[k], `${f} lacks: ${k}`);
   }
 });

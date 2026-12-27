@@ -13,6 +13,7 @@ export async function register() {
   const { backupDaily } = await import('@/lib/db');
   const { retentionTick } = await import('@/lib/retention');
   const { crmTick } = await import('@/lib/crm');
+  const { translateTick } = await import('@/lib/translate');
   const { heroTick } = await import('@/lib/hero');
   const tick = () => {
     try {
@@ -31,6 +32,7 @@ export async function register() {
     resumeBatches().catch((e) => console.error('[company orders]', e instanceof Error ? e.message : e));
     productsTick().catch((e) => console.error('[stripe products]', e instanceof Error ? e.message : e));
     accessTick().catch((e) => console.error('[esim access]', e instanceof Error ? e.message : e));
+    translateTick().catch((e) => console.error('[translations]', e instanceof Error ? e.message : e));
     heroTick().catch((e) => console.error('[hero]', e instanceof Error ? e.message : e));
     crmTick().catch((e) => console.error('[crm]', e instanceof Error ? e.message : e));
     dailyReportTick().catch((e) => console.error('[daily report]', e instanceof Error ? e.message : e));

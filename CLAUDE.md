@@ -47,7 +47,7 @@ A standalone Next.js app (App Router, React 19, TypeScript 7, Tailwind 4) that s
 | Admin frame and left menu (links to each part by id) | `src/app/admin/(in)/AdminShell.tsx` |
 | Endpoints | `src/app/api/*` |
 | Sync with GitHub | `scripts/*` |
-| Translations (28 languages, English fallback) | `i18n/*.json`, `src/lib/i18n.ts` |
+| Translations (34 languages, English fallback); the automatic translator and the owner's corrections, in the `translations` table | `i18n/*.json`, `src/lib/i18n.ts`, `src/lib/translate.ts`, `src/app/admin/(in)/translations` |
 | Daily report and backup clock | `src/instrumentation.ts` |
 
 ## Things that bite
@@ -74,6 +74,7 @@ A standalone Next.js app (App Router, React 19, TypeScript 7, Tailwind 4) that s
 - **Firsty has no API for prices, the balance or invoices.** Its rate card is pasted by the owner, and prices are the owner's own list; money in the daily report is from our own records.
 - **Never answer 502 or 504 with a message.** The site is behind Cloudflare, which replaces the body of those answers with its own error page, so the visitor or the admin never sees why (seen on the live address, 2026-12-26). When another service (Firsty, Stripe, the main site) failed, answer **424** with the JSON message.
 - **Cloudflare may add its own analytics script** (`static.cloudflareinsights.com`) to the pages at the edge. The CSP blocks it, which shows as one console error per page. That is the intended outcome; the switch for it is in Cloudflare, not here. Don't add the host to the CSP.
+- **A new text goes into `i18n/strings.json`** and best into every dictionary too (the test asks for it). What a dictionary lacks is translated by `translateTick()` with the owner's Gemini key and kept in the database; a correction made in the admin goes before the dictionary. Only our own texts are ever sent.
 - A build goes into `.next-build` and replaces `.next` only when it succeeded (`ESIM_BUILD_DIR` in `next.config.mjs`).
 
 ## Checks before a change is done

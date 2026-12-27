@@ -31,7 +31,7 @@ const COMPANY: { title: string; items: Item[] } = {
   ],
 };
 const menu = (role: Role, settings: { id: string; title: string }[]): { title: string; items: Item[] }[] => [
-  role === 'manager' ? COMPANY : role === 'super' ? { ...ESIMS, items: [...ESIMS.items, { href: '/admin/pictures', label: 'Pictures', icon: FaImage }] } : ESIMS,
+  role === 'manager' ? COMPANY : role === 'super' ? { ...ESIMS, items: [...ESIMS.items, { href: '/admin/pictures', label: 'Pictures', icon: FaImage }, { href: '/admin/translations', label: 'Translations', icon: FaGlobe }] } : ESIMS,
   ...(role === 'super'
     ? [{ title: 'Settings', items: [{ href: '/admin/settings', label: 'All settings', icon: FaCog }, ...settings.map((g) => ({ href: `/admin/settings#${g.id}`, label: g.title, icon: SETTINGS_ICONS[g.id] || FaCog }))] }]
     : []),

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { checkGemini, geminiProblem, makeImage } from '../src/lib/gemini.ts';
+import { checkGemini, geminiProblem, goodTranslation, makeImage, translateTexts } from '../src/lib/gemini.ts';
 import { placePrompt } from '../src/lib/place-prompt.ts';
 
 const answer = (status, body, seen = []) => async (url, init) => { seen.push({ url, init }); return new Response(JSON.stringify(body), { status }); };
@@ -35,4 +35,16 @@ test('the description names the place and forbids flags and writing', () => {
   assert.match(p, /Also: snow on the roofs\./);
   assert.match(p, /no flags/);
   assert.ok(placePrompt('global', 'Worldwide', 'x'.repeat(900)).length < 800);
+});
+
+test('translations: names in brackets have to survive, and wrong ones are left out', async () => {
+  const seen = [];
+  const list = ['Valid for {days} days', 'Save', 'Paid', 'Plan'];
+  const rows = [{ n: 0, text: '{days} Tage gültig' }, { n: 1, text: '<b>Speichern</b>' }, { n: 2, text: ' Bezahlt ' }, { n: 9, text: 'x' }];
+  const got = await translateTexts('KEY', 'German', list, answer(200, { steps: [{ type: 'model_output', content: [{ type: 'text', text: JSON.stringify(rows) }] }] }, seen));
+  assert.deepEqual(got, { 'Valid for {days} days': '{days} Tage gültig', Paid: 'Bezahlt' });
+  assert.equal(JSON.parse(seen[0].init.body).store, false);
+  assert.ok(!goodTranslation('Valid for {days} days', 'Gültig für {Tage} Tage'));
+  assert.ok(!goodTranslation('Save', 'x'.repeat(90)));
+  await assert.rejects(translateTexts('K', 'German', list, answer(200, { steps: [] })), (e) => e.refused === true);
 });

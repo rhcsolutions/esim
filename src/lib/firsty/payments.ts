@@ -369,7 +369,7 @@ async function checkoutBroken(provider: Provider, why: string): Promise<void> {
   await alertOwner('Payment is not working in the store', ['A customer could not open the payment page.', `${PROVIDER[provider]} said: ${why}`, `Payments: ${siteUrl()}/admin`]);
 }
 
-const STRIPE_LOCALES = 'bg cs da de el en es et fi fr hr hu it lt lv mt nl pl pt ro ru sk sl sv'.split(' ');
+const STRIPE_LOCALES = 'bg cs da de el en es et fi fr hr hu it lt lv mt nl pl pt ro ru sk sl sv tr'.split(' ');
 
 /** Open the provider's payment page. Answers its address and the provider's id for the payment. */
 async function openCheckout(provider: Provider, x: { offer: Offer; reference: string; tag: string; title: string; summary: string; unit: number; quantity: number; currency: string; email: string; name: string; successUrl: string; cancelUrl: string; locale: string; invoice: boolean }): Promise<{ id: string; url: string }> {

@@ -1,11 +1,11 @@
-// Languages of the customer pages. English is the source; the other 28 are
-// dictionaries in /i18n/<code>.json (English text -> translation), read once.
+// Languages of the customer pages. English is the source; the other 34 are
+// dictionaries in /i18n/<code>.json (English text -> translation), and what the
+// store translated by itself since.
 // A missing string falls back to English, so a partial dictionary never breaks
 // a page. The admin is English only.
-import fs from 'fs';
-import path from 'path';
 import { cookies, headers } from 'next/headers';
 import { LANGUAGES } from './languages';
+import { wordsOf } from './translate';
 
 export const LOCALES = Object.keys(LANGUAGES);
 const RTL = new Set(['he']);
@@ -17,6 +17,7 @@ function pick(code: string | undefined | null): string | null {
   const c = String(code || '').toLowerCase().split('-')[0];
   if (c === 'nb' || c === 'nn') return 'no';
   if (c === 'iw') return 'he';
+  if (c === 'sh') return 'sr';
   return LOCALES.includes(c) ? c : null;
 }
 
@@ -55,21 +56,8 @@ export async function getPathIn(): Promise<(path: string) => string> {
   return (path) => (lang ? `/${lang}${path === '/' ? '' : path.replace(/^\/(?=#)/, '')}` : path);
 }
 
-const cache = new Map<string, Record<string, string>>();
-
-export function messagesFor(locale: string): Record<string, string> {
-  if (locale === 'en' || !LOCALES.includes(locale)) return {};
-  let dict = cache.get(locale);
-  if (!dict) {
-    try {
-      dict = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'i18n', `${locale}.json`), 'utf8')) as Record<string, string>;
-    } catch {
-      dict = {};
-    }
-    cache.set(locale, dict);
-  }
-  return dict;
-}
+/** The texts of a language: the dictionary, with what was translated or corrected since (translate.ts). */
+export const messagesFor = wordsOf;
 
 export async function getTranslator(locale: string): Promise<(s: string) => string> {
   const dict = messagesFor(locale);

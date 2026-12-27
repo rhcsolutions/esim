@@ -1,6 +1,6 @@
 # esim.heimman.com
 
-eSIM Heimman: travel eSIMs: the store (28 languages besides English, 14 currencies), the private install and payment pages, a page where a company's manager buys eSIMs for its workers, and the admin that orders eSIMs from Firsty, sells them through Stripe and Revolut, and reports to the owner by email and Telegram.
+eSIM Heimman: travel eSIMs: the store (34 languages besides English, 14 currencies), the private install and payment pages, a page where a company's manager buys eSIMs for its workers, and the admin that orders eSIMs from Firsty, sells them through Stripe and Revolut, and reports to the owner by email and Telegram.
 
 It took over the eSIM pages that used to live on rhcsolutions.com.
 

@@ -16,7 +16,7 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    '/(bg|hr|cs|da|nl|et|fi|fr|de|el|hu|ga|it|lv|lt|mt|pl|pt|ro|sk|sl|es|sv|no|he|uk|ru|be)',
-    '/(bg|hr|cs|da|nl|et|fi|fr|de|el|hu|ga|it|lv|lt|mt|pl|pt|ro|sk|sl|es|sv|no|he|uk|ru|be)/esim/:place',
+    '/(bg|hr|cs|da|nl|et|fi|fr|de|el|hu|ga|it|lv|lt|mt|pl|pt|ro|sk|sl|es|sv|no|he|uk|ru|be|tr|sr|bs|mk|sq|is)',
+    '/(bg|hr|cs|da|nl|et|fi|fr|de|el|hu|ga|it|lv|lt|mt|pl|pt|ro|sk|sl|es|sv|no|he|uk|ru|be|tr|sr|bs|mk|sq|is)/esim/:place',
   ],
 };

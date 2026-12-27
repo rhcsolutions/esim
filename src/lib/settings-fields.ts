@@ -209,9 +209,9 @@ export const SETTING_GROUPS: SettingGroup[] = [
   {
     id: 'gemini',
     section: SELL,
-    title: 'Google Gemini (pictures)',
+    title: 'Google Gemini',
     test: 'Test the key',
-    about: 'Nano Banana, Google’s picture maker, draws the pictures at the top of the front page and on the destinations’ pages. You see them all under [Pictures](/admin/pictures). Google charges your account for each picture; no customer data is sent.',
+    about: 'Nano Banana, Google’s picture maker, draws the pictures at the top of the front page and on the destinations’ pages. You see them all under [Pictures](/admin/pictures). Gemini also translates new texts of the store into all its languages; read and correct them under [Translations](/admin/translations). Google charges your account for each picture and a little for translations; no customer data is sent.',
     steps: [
       'Open [API keys](https://aistudio.google.com/apikey) in Google AI Studio and create a key.',
       'Switch on billing for its project there: Google makes no pictures for free. The cost of one is on its [price page](https://ai.google.dev/gemini-api/docs/pricing). Set a budget alert in Google Cloud if you like.',
@@ -223,6 +223,7 @@ export const SETTING_GROUPS: SettingGroup[] = [
       { key: 'GEMINI_API_KEY', label: 'API key', secret: true, check: (v) => (/^[A-Za-z0-9_.-]{30,200}$/.test(v) ? '' : 'That does not look like a Gemini API key.') },
       { key: 'GEMINI_MODEL', label: 'Model', choices: GEMINI_MODELS },
       { key: 'HERO_AUTO', label: 'Front page pictures by themselves', choices: [{ value: 'on', label: 'Yes' }, { value: 'off', label: 'No' }] },
+      { key: 'TRANSLATE_AUTO', label: 'Translate new texts by themselves', choices: [{ value: 'on', label: 'Yes' }, { value: 'off', label: 'No' }] },
     ],
   },
   {

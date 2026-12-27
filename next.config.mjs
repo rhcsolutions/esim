@@ -18,7 +18,7 @@ const policy = (google = '') => [
   'upgrade-insecure-requests',
 ].join('; ');
 
-const LANG = '/:lang(bg|hr|cs|da|nl|et|fi|fr|de|el|hu|ga|it|lv|lt|mt|pl|pt|ro|sk|sl|es|sv|no|he|uk|ru|be)';
+const LANG = '/:lang(bg|hr|cs|da|nl|et|fi|fr|de|el|hu|ga|it|lv|lt|mt|pl|pt|ro|sk|sl|es|sv|no|he|uk|ru|be|tr|sr|bs|mk|sq|is)';
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   // app.js builds into a side folder and swaps it in only when the build succeeded.
