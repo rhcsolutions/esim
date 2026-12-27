@@ -50,6 +50,10 @@ html:lang(he) { --rh-font: var(--font-heebo), var(--font-space-grotesk), system-
 html { background: var(--rh-bg); }
 body { margin: 0; min-height: 100vh; background: var(--rh-bg); color: var(--rh-tp); font-family: var(--rh-font); font-size: 16px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
 :where(a, button, summary, select, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--rh-mint); outline-offset: 3px; }
+
+/* The open list of a select is painted on white: a see-through background on the select turns it grey, so its rows get solid colors. */
+select :is(option, optgroup) { background-color: var(--rh-panel); color: var(--rh-tp); }
+select option:disabled { color: var(--rh-tm); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
