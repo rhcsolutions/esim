@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { permanentRedirect } from 'next/navigation';
 import { BRAND } from '@/lib/brand';
 import HeroCarousel, { type Slide } from '@/components/HeroCarousel';
+import GoogleTag from '@/components/GoogleTag';
 import EsimRegister from '@/components/EsimRegister';
 import PriceCompare, { type CompareRow } from '@/components/PriceCompare';
 import PayLogos from '@/components/PayLogos';
@@ -92,6 +93,7 @@ export default async function StorePage({ searchParams }: { searchParams: Promis
 
   return (
     <>
+      <GoogleTag secret={'code' in sp} />
       <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd({ '@context': 'https://schema.org', '@graph': [ORGANIZATION(), { '@type': 'WebSite', name: BRAND, url: publicUrl(), inLanguage: locale, publisher: { '@id': `${publicUrl()}/#org` } }] })} />
       {/* Someone who arrives with a code came to use it. */}
       {code && gift}

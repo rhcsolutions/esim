@@ -231,7 +231,7 @@ export const SETTING_GROUPS: SettingGroup[] = [
     id: 'google',
     section: SELL,
     title: 'Google Analytics and Tag Manager',
-    about: 'Counts visits to the store. Fill in either one, or both. While both are empty, nothing from Google is loaded and visitors are not asked. Once filled in, visitors are asked first, and Google is loaded only for those who agree, as the EU rules demand.',
+    about: 'Counts visits to the store. Fill in either one, or both. While both are empty, nothing from Google is loaded and visitors are not asked. Once filled in, visitors are asked. Google’s Analytics tag is on the store pages from the start, without cookies until the visitor agrees (Google’s “advanced consent mode”), and gone after a no. Tag Manager is loaded only after a yes.',
     steps: [
       'Analytics: open [Google Analytics](https://analytics.google.com/), Admin, Data streams, and add a Web stream for this site. Copy its measurement ID, which starts with G-.',
       'Tag Manager, if you use it: open [Tag Manager](https://tagmanager.google.com/), make a Web container, and copy its ID, which starts with GTM-. If you add Analytics inside the container, leave the measurement ID here empty, or each visit counts twice.',

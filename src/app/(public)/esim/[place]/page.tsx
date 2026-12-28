@@ -3,6 +3,7 @@ import { notFound, redirect } from 'next/navigation';
 import { MdArrowBack } from 'react-icons/md';
 import { BRAND } from '@/lib/brand';
 import BuySteps from '@/components/BuySteps';
+import GoogleTag from '@/components/GoogleTag';
 import { BuyForm, type Plan } from '@/components/StoreForm';
 import StoreQuestions from '@/components/StoreQuestions';
 import { canBuy, currentCustomer, termsDue } from '@/lib/customers';
@@ -64,6 +65,7 @@ export default async function PlacePage({ params, searchParams }: Props) {
 
   return (
     <>
+      <GoogleTag secret={'code' in (await searchParams)} />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={jsonLd({

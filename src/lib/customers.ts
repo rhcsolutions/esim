@@ -26,7 +26,7 @@ const SESSION_DAYS = 30;
 export const CODE_MINUTES = 10;
 const CODE_TRIES = 5;
 /** The wording of the terms and the privacy page a customer agreed to. Change it when either changes: everyone is then asked to accept again before they buy. */
-export const TERMS_VERSION = '2026-12-27-2';
+export const TERMS_VERSION = '2026-12-28';
 export const CONFIRM_MINUTES = 15;
 const HOUR = 3600_000;
 const DAY = 24 * HOUR;

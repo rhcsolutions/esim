@@ -8,17 +8,23 @@ const COOKIE = 'esim_consent';
 const ASK = 'esim-cookie-settings';
 const choice = () => /(?:^|; )esim_consent=(yes|no)/.exec(document.cookie)?.[1] || '';
 
+let loaded = false;
+/** After a yes. On the store pages Google's tag is there already (GoogleTag.tsx) and only hears the answer. */
 function load(ids: { analytics: string; tagManager: string }) {
-  if (window.gtag) return;
+  if (loaded) return;
+  loaded = true;
+  const there = !!window.gtag;
   window.dataLayer = window.dataLayer || [];
   // Google's own function: it wants the arguments object, not an array.
-  window.gtag = function gtag() { window.dataLayer!.push(arguments); }; // eslint-disable-line prefer-rest-params
+  window.gtag ??= function gtag() { window.dataLayer!.push(arguments); }; // eslint-disable-line prefer-rest-params
   const add = (src: string) => { const s = document.createElement('script'); s.async = true; s.src = src; document.head.appendChild(s); };
   // The visitor agreed to counting, not to advertising.
-  window.gtag('consent', 'default', { analytics_storage: 'granted', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' });
-  if (ids.analytics) {
+  window.gtag('consent', there ? 'update' : 'default', { analytics_storage: 'granted', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' });
+  if (ids.analytics && !there) {
+    // With `set`: Google does not heed a page_location given with `config`.
+    window.gtag('set', { page_location: countedAddress(location.origin, location.pathname, location.search) });
     window.gtag('js', new Date());
-    window.gtag('config', ids.analytics, { page_location: countedAddress(location.origin, location.pathname, location.search), allow_google_signals: false, allow_ad_personalization_signals: false });
+    window.gtag('config', ids.analytics, { allow_google_signals: false, allow_ad_personalization_signals: false });
     add(`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(ids.analytics)}`);
   }
   if (ids.tagManager) {
@@ -27,7 +33,7 @@ function load(ids: { analytics: string; tagManager: string }) {
   }
 }
 
-/** Asks once whether visits may be counted, and loads Google only after a yes. */
+/** Asks once whether visits may be counted with cookies. */
 export default function Analytics({ ids }: { ids: { analytics: string; tagManager: string } }) {
   const { t } = useLocale();
   const [asking, setAsking] = useState(false);
@@ -45,8 +51,8 @@ export default function Analytics({ ids }: { ids: { analytics: string; tagManage
     document.cookie = `${COOKIE}=${yes ? 'yes' : 'no'}; Path=/; Max-Age=15552000; SameSite=Lax; Secure`;
     setAsking(false);
     if (yes && countable(location.pathname, location.search)) load(ids);
-    if (!yes && before === 'yes') {
-      // Taken back: remove what Google set, and load the page without it.
+    if (!yes && (before === 'yes' || window.gtag)) {
+      // Refused or taken back: remove what Google set, and load the page without it.
       const hosts = ['', ...location.hostname.split('.').map((_, i, a) => `; Domain=.${a.slice(i).join('.')}`)];
       for (const c of document.cookie.split('; ').map((x) => x.split('=')[0]).filter((n) => n.startsWith('_ga'))) for (const h of hosts) document.cookie = `${c}=; Path=/; Max-Age=0${h}`;
       location.reload();

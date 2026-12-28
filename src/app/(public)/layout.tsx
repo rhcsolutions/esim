@@ -11,8 +11,8 @@ import { payLogosFor } from '@/lib/firsty/payments';
 import { getLocale, getPathIn, messagesFor } from '@/lib/i18n';
 import { getCurrency, storeCurrencies } from '@/lib/store-settings';
 
-// The frame of the customer pages. Google Analytics and Tag Manager are asked
-// for first, and only when the owner set them up; no other third party but the
+// The frame of the customer pages. Google Analytics and Tag Manager are
+// there only when the owner set them up, and set cookies only after a yes; no other third party but the
 // form's bot check.
 
 export default async function PublicLayout({ children }: { children: React.ReactNode }) {

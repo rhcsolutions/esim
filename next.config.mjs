@@ -1,6 +1,6 @@
 // Headers for every answer. `google`: on the pages that may be counted
 // (countable() in src/lib/track.ts), so Analytics and Tag Manager can run there
-// once the visitor agrees. Everywhere else the browser refuses them.
+// (without cookies until the visitor agrees). Everywhere else the browser refuses them.
 const GOOGLE = 'https://*.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com';
 const policy = (google = '') => [
   "default-src 'self'",
